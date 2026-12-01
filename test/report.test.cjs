@@ -39,6 +39,10 @@ assert.throws(() => run(`ACTIONS_.reportSave({auth:'teacher',studentId:'2',month
 
 // 2) 링크 열쇠가 맞을 때만 그 학생의 그 달 기록만 받는다 (기록 내용 JSON·PIN 없음)
 const q = new URL(out.link).searchParams;
+assert.throws(() => run(`ACTIONS_.reportList({auth:'student',studentId:'1'})`), /권한/);
+const savedList=run(`ACTIONS_.reportList({auth:'teacher',studentId:'1'})`);
+assert.equal(savedList.reports.length,1);assert.equal(savedList.reports[0].month,'2026-11');assert.equal(savedList.reports[0].link,out.link);
+assert.equal(tabs.reports.length,1);assert.equal(sent.length,0);
 assert.equal(q.get('s'), '1'); assert.equal(q.get('m'), '2026-11');
 const rep = run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`);
 assert.equal(rep.student.name, '김하루'); assert.equal(rep.student.points, 80);

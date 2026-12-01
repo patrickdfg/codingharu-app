@@ -214,11 +214,21 @@
       var right = el('div');
       right.append(el('h3', '누적 ' + (s.points || 0).toLocaleString() + ' P' + (typingTop(s.id) ? ' · 한글 타자 최고 ' + typingTop(s.id) + '타' : '')));
       if (s.slug) {
-        var pfb = el('div', null, 'ad-pf'), pfa = el('a', pfUrl(s)); pfa.href = SITE + s.slug; pfa.target = '_blank'; pfa.rel = 'noopener';
+        var pfb = el('div', null, 'ad-pf'), pfa = el('a', '포트폴리오 바로 보기'); pfa.href = SITE + s.slug + '?teacher=1';
         pfb.append(el('span', '포트폴리오 '), pfa, btn('주소 복사', 'small ghost', function () { copy(pfUrl(s)); }),
           btn('안내문 복사', 'small ghost', function () { copy(s.name + ' 학생의 코딩 포트폴리오\n' + pfUrl(s) + '\n비밀번호: 학생이 로그인할 때 쓰는 4자리 번호\n(완료한 수업·만든 작품·타자 기록을 볼 수 있어요)'); }));
         right.appendChild(pfb);
       } else right.appendChild(el('p', '포트폴리오 주소는 승인한 뒤 관리자 페이지를 새로 열면 자동으로 생겨요.', 'ad-note'));
+      var savedReports = el('div', null, 'ad-pf');
+      savedReports.appendChild(btn('저장된 월간 리포트 보기', 'small ghost', function () {
+        savedReports.textContent = '저장된 리포트를 확인하는 중…';
+        api('reportList', {studentId: s.id}).then(function (d) {
+          savedReports.textContent = '';
+          (d.reports || []).forEach(function (r) { var a = el('a', r.month.replace('-', '년 ') + '월 리포트 보기', 'ad-btn small ghost'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; savedReports.appendChild(a); });
+          if (!savedReports.childNodes.length) savedReports.textContent = '아직 저장된 월간 리포트가 없어요.';
+        }, function (err) { savedReports.textContent = err.message; });
+      }));
+      right.appendChild(savedReports);
       var give = el('form', null, 'ad-tools'), amt = el('input'), why = el('input'), go = btn('포인트 반영', 'small'); go.type = 'submit';
       amt.type = 'number'; amt.placeholder = '+지급 / -차감'; amt.required = true; amt.style.width = '130px'; why.placeholder = '이유'; why.required = true; why.maxLength = 120;
       give.append(amt, why, go);

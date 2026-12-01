@@ -864,6 +864,12 @@ function pfEnsureSlugs_() {
 function pfStudent_(req) {
   const slug = String(req.slug || '').trim().toLowerCase(), pin = String(req.pin || '').trim();
   if (!/^[a-z]{1,6}\d{0,3}$/.test(slug)) throw new Error('없는 포트폴리오 주소예요.');
+  if (req.auth) {
+    teacher_(req.auth);
+    const student = rows_('students').find(x => x[0] !== '' && String(x[6] || '').toLowerCase() === slug && !pending_(x));
+    if (!student) throw new Error('없는 포트폴리오 주소예요.');
+    return student;
+  }
   const cache = CacheService.getScriptCache(), hk = 'pfail:' + slug, dk = 'pfday:' + slug + ':' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd');
   if (Number(cache.get(hk) || 0) >= 5) throw new Error('번호를 여러 번 틀렸어요. 한 시간 뒤에 다시 해 주세요.');
   if (Number(cache.get(dk) || 0) >= 15) throw new Error('오늘은 번호를 너무 많이 틀렸어요. 내일 다시 해 주세요.');
@@ -1227,6 +1233,12 @@ function reportEmail_(student, month) {
 }
 Object.assign(ACTIONS_, {
   // 선생님: 그 달의 계획·한마디 저장(같은 학생·달이면 덮어씀). email 이 true 면 학부모 이메일로도 보낸다
+  reportList(req) {
+    teacher_(req.auth);
+    const student = student_(req.studentId), id = String(student[0]);
+    const months = rows_('reports').filter(r => String(r[0]) === id && r[4] && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(String(r[1])) && String(r[1]) >= '2026-11' && String(r[1]) <= thisMonth_()).map(r => String(r[1]));
+    return { reports: Array.from(new Set(months)).sort().reverse().map(m => ({month: m, link: parentLink_(id, m)})) };
+  },
   reportSave(req) {
     const t = teacher_(req.auth), student = student_(req.studentId), month = month_(req.month);
     if (month < '2026-11' || month > thisMonth_()) throw new Error('리포트는 2026년 11월부터 이번 달까지만 작성할 수 있어요.');

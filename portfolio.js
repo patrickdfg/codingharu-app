@@ -54,6 +54,8 @@
   var slug = path.toLowerCase();
   if (location.pathname !== '/' + slug) history.replaceState(null, '', '/' + slug + location.search);
   var PIN_KEY = 'codemaru-portfolio-' + slug;
+  var teacherMode = new URLSearchParams(location.search).get('teacher') === '1';
+  function teacherAuth() { try { var session = JSON.parse(sessionStorage.getItem('codingharu-session') || 'null'); return session && session.role === 'teacher' ? JSON.parse(sessionStorage.getItem('codingharu-auth') || 'null') : null; } catch (e) { return null; } }
   document.title = slug + ' 포트폴리오 · 코드마루';
 
   var cfg = null;
@@ -96,13 +98,16 @@
   }
 
   async function open(pin) {
-    var d = await api('portfolio', { slug: slug, pin: pin });
-    keepPin(pin); render(d, pin);
+    var auth = teacherMode ? teacherAuth() : null;
+    if (teacherMode && !auth) throw new Error('관리자 로그인이 만료되었어요. 관리자 화면에서 다시 로그인해 주세요.');
+    var d = await api('portfolio', auth ? { slug: slug, auth: auth } : { slug: slug, pin: pin });
+    if (!auth) keepPin(pin); render(d, pin);
   }
 
   // ---- 포트폴리오 ----
   function render(d, pin) {
     main.textContent = ''; $('pfLock').hidden = false;
+    if (teacherMode) { $('pfLock').textContent = '관리자로 돌아가기'; $('pfKind').textContent = '학생 포트폴리오 · 관리자 열람'; }
     document.title = d.student.name + ' 포트폴리오 · 코드마루';
     var days = d.days || [], lessons = d.lessons || [], works = d.works || [], progress = d.progress || [], typing = d.typing || null;
     var firstMs = Math.min.apply(null, [Date.now()].concat(days.map(function (x) { return new Date(x + 'T00:00:00').getTime(); }), lessons.map(function (x) { return x.at || Date.now(); })));
@@ -138,7 +143,7 @@
           var b = el('button', '파일 받기', 'pf-btn small ghost'); b.type = 'button';
           b.onclick = function () {
             b.disabled = true; b.textContent = '받는 중…';
-            api('portfolioFile', { slug: slug, pin: pin, id: w.id }).then(function (f) {
+            api('portfolioFile', teacherMode ? { slug: slug, auth: teacherAuth(), id: w.id } : { slug: slug, pin: pin, id: w.id }).then(function (f) {
               var bytes = Uint8Array.from(atob(f.data), function (ch) { return ch.charCodeAt(0); });
               var url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));   // 열지 않고 내려받기만 한다
               var link = el('a'); link.href = url; link.download = f.name; document.body.appendChild(link); link.click(); link.remove();
@@ -194,7 +199,7 @@
       det.appendChild(ul); main.appendChild(det);
     });
 
-    main.appendChild(el('p', '이 페이지는 학생 번호를 아는 사람만 열 수 있어요. 다 봤으면 위의 「잠그기」를 눌러 주세요.', 'pf-note small pf-foot'));
+    main.appendChild(el('p', teacherMode ? '관리자 권한으로 열람 중이에요. 학생·학부모는 기존처럼 학생 번호로 확인해요.' : '이 페이지는 학생 번호를 아는 사람만 열 수 있어요. 다 봤으면 위의 「잠그기」를 눌러 주세요.', 'pf-note small pf-foot'));
     main.focus({ preventScroll: true });
   }
 
@@ -237,9 +242,9 @@
     return svg;
   }
 
-  $('pfLock').onclick = function () { keepPin(''); lockView('잠갔어요. 다시 보려면 번호를 넣어 주세요.'); };
+  $('pfLock').onclick = function () { if (teacherMode) { location.href = '/admin.html#members'; return; } keepPin(''); lockView('잠갔어요. 다시 보려면 번호를 넣어 주세요.'); };
   var p0 = savedPin();
-  if (p0) { main.appendChild(el('p', '여는 중…', 'pf-note pf-center')); open(p0).catch(function (err) { keepPin(''); lockView(err.message); }); }
+  if (p0 || teacherMode) { main.appendChild(el('p', '여는 중…', 'pf-note pf-center')); open(p0).catch(function (err) { keepPin(''); lockView(err.message); }); }
   else lockView();
   }
 })();

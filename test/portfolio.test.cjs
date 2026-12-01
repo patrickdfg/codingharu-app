@@ -69,6 +69,13 @@ assert.equal(run(`sheets.students[2][6]`), 'ihr');
 // 포트폴리오: 주소+번호가 맞아야 하고, 본인 기록만, 숨긴 작품은 빼고
 assert.throws(() => run(`ACTIONS_.portfolio({slug:'lhr',pin:'0000'})`), /맞지 않아요/);
 const p = run(`ACTIONS_.portfolio({slug:'LHR',pin:'1234'})`);
+const teacherPortfolio = run(`ACTIONS_.portfolio({slug:'lhr',auth:'teacher'})`);
+assert.equal(teacherPortfolio.student.name,'이하루');
+assert.equal(teacherPortfolio.points,150);
+assert.throws(() => run(`ACTIONS_.portfolio({slug:'lhr',auth:'student'})`), /권한/);
+assert.throws(() => run(`ACTIONS_.portfolioFile({slug:'lhr',auth:'student',id:'g3'})`), /권한/);
+assert.throws(() => run(`ACTIONS_.portfolioFile({slug:'lhr',auth:'teacher',id:'g4'})`), /열 수 없어요/);
+assert.throws(() => run(`ACTIONS_.portfolio({slug:'missing',auth:'teacher'})`), /없는 포트폴리오/);
 assert.equal(p.student.name, '이하루'); assert.equal(p.points, 150);
 assert.deepEqual(p.lessons.map(x => x.title), ['완료 · 엔트리 1']);
 assert.deepEqual(p.progress.map(x => [x.done, x.total]), [[12, 40], [2, 9]]);   // 타자연습도 진행 중 과정
