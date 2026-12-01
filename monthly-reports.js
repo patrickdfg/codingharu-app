@@ -13,6 +13,20 @@
   }
   // 학생·월별로 표현을 순환해 바로 전 초안과 겹치지 않게 한다. 학습 사실은 같은 기록을 사용한다.
   var diagnosisTurns=Object.create(null);
+  function gradeRank(grade){var s=String(grade||'').replace(/\s/g,''),m=s.match(/^(초(?:등(?:학교)?)?|중(?:학교)?|고(?:등학교)?)([1-6])/);return m?(/초/.test(m[1])?0:/중/.test(m[1])?10:20)+Number(m[2]):/유아|유치/.test(s)?0:99;}
+  // 기본 교정은 원문의 관찰·수치·계획을 보존한다. 미리보기에서 교사가 확인한 뒤 적용한다.
+  function polishComment(text,student,roster){
+    var value=String(text||'').trim(),name=student.name,changedName=false;
+    (roster||[student]).some(function(s){return [s.name,s.name.slice(1)].some(function(n){
+      if(!n)return false;var start=new RegExp('^'+n+'(?:이는|은|는|이가|가|\\s*학생은|\\s*학생이)(?=\\s)');
+      if(!start.test(value))return false;value=value.replace(start,name+' 학생은');changedName=s.name!==name;return true;
+    });});
+    var rules=[[/감사하빈다/g,'감사합니다'],[/따라 오/g,'따라오'],[/다음달\s*부터/g,'다음 달부터'],[/내년부는/g,'내년부터는'],[/준비과정/g,'준비 과정'],[/텍스트코딩/g,'텍스트 코딩'],[/바이브코딩/g,'바이브 코딩'],[/블록코딩/g,'블록 코딩'],[/로봇수업/g,'로봇 수업'],[/기초수업/g,'기초 수업'],[/센서활용등/g,'센서 활용 등'],[/여러가지/g,'여러 가지'],[/할수/g,'할 수'],[/될듯\s*합니다/g,'될 듯합니다'],[/끝이나서/g,'끝나서'],[/볼때마다/g,'볼 때마다'],[/초등고학년/g,'초등 고학년'],[/파이썬을배워/g,'파이썬을 배워'],[/높은거\s*같습니다/g,'높은 것 같습니다'],[/창의력있는/g,'창의력 있는'],[/창의력 있게 학생/g,'창의력 있는 학생'],[/2권남/g,'2권 남'],[/잘 수업 따라오/g,'수업을 잘 따라오'],[/잘 하고 있습니다/g,'잘하고 있습니다'],[/만들어 낼/g,'만들어 낼'],[/지도하도록 하겠습니다/g,'지도하겠습니다'],[/수업을 같이 진행됩니다/g,'수업을 함께 진행하고 있습니다'],[/기초 수업을 같이 진행됩니다/g,'기초 수업을 함께 진행하고 있습니다'],[/코딩의 기념 개념/g,'코딩의 기본 개념'],[/\bai\s*를/gi,'AI를'],[/\bai\s*교육/gi,'AI 교육'],[/\biot\s*도/gi,'IoT도'],[/\bpc\b/gi,'PC']];
+    rules.forEach(function(r){value=value.replace(r[0],r[1]);});
+    value=value.replace(/[ \t]+/g,' ').replace(/\s+([,.!?])/g,'$1').replace(/\.{2,}/g,'.').replace(/\n{3,}/g,'\n\n').trim();
+    if(value&&!/[.!?。！？」]$/.test(value))value+='.';
+    return {text:value,nameCorrected:changedName};
+  }
   function diagnose(data, profile) {
     profile=profile||{};
     var d=CHReport.collect(data,data.student,data.month),grade=String(profile.grade||'').replace(/\s/g,''),
@@ -113,6 +127,14 @@
       student:student,month:month,ready:ready,
       lock:function(value){busy=value;box.querySelectorAll('input,textarea,button').forEach(function(n){n.disabled=value;});notes.lock(value);},
       profile:profile,
+      saveComment:async function(){
+        await ready;var comment=notes.read().comment;if(comment.length>400)throw Error('의견은 400자까지 써 주세요.');
+        var current=await api('reportDraft',{studentId:student.id,month:month});
+        await api('reportSave',{studentId:student.id,month:month,comment:comment,plan:current.report?current.report.plan:'',email:false,refresh:false});
+        var saved=await api('reportDraft',{studentId:student.id,month:month});
+        if(!saved.report||saved.report.comment!==comment)throw Error('저장 결과를 확인하지 못했어요. 다시 확인해 주세요.');
+        status.textContent='선생님 의견을 저장했어요. 사진·학습 진단·다음 달 계획은 그대로 유지했어요.';
+      },
       snapshot:async function(){await ready;await photoTask;var n=notes.read();if(n.comment.length>400||n.plan.length>120)throw Error(student.name+': 의견은 400자, 계획은 120자까지 써 주세요.');var p=profile();return {student:student,month:month,comment:n.comment,plan:n.plan,diagnosis:diagnosis.value.trim()||diagnose(data,p),profile:p,photos:changed?urls.slice():null};},
       commit:function(savedDiagnosis){changed=false;draftBase=savedDiagnosis||'';try{localStorage.removeItem(draftKey);}catch(e){}},
       diagnose:async function(){await ready;if(!diagnosis.value.trim()){diagnosis.value=diagnose(data,profile());saveDraft();}}
@@ -146,5 +168,5 @@
       var archive=await zip(files),url=URL.createObjectURL(archive),a=el('a');a.href=url;a.download='코드마루_월간리포트_'+jobs[0].month+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);say(result);return {count:files.length-1,failures:failures};
     }finally{editors.forEach(function(e){e.lock(false);});}
   }
-  g.CHMonthlyReports={attach:attach,exportBatch:exportBatch,diagnose:diagnose,zip:zip};
+  g.CHMonthlyReports={attach:attach,exportBatch:exportBatch,diagnose:diagnose,zip:zip,polishComment:polishComment,gradeRank:gradeRank};
 })(window);

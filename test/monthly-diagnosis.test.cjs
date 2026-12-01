@@ -19,3 +19,9 @@ assert(sparse.includes('세부 수행 기록'));assert(!/12\/12|마쳤|기특|�
 record={done:[],progress:[],studyDays:null,typing:[{lang:'en',speed:20}]};
 const empty=generate(data,{grade:'중2'});assert(!/undefined|null|정확도|마쳤/.test(empty));assert(empty.includes('단정하지 않고'));
 console.log('PASS: age-specific warmth, professional teen tone, changing drafts, grounded praise, uncertain/sparse records.');
+const {polishComment,gradeRank}=ctx.window.CHMonthlyReports;
+const corrected=polishComment('학생나는 수업을 잘 따라 오고 있습니다. 친구 학생나와 2권을 공부합니다.',{name:'학생가'},[{name:'학생나'},{name:'학생가'}]);
+assert(corrected.nameCorrected);assert(corrected.text.startsWith('학생가 학생은'));assert(corrected.text.includes('친구 학생나와 2권'));assert(corrected.text.includes('따라오고'));
+assert.equal(polishComment('',{name:'학생가'}).text,'');
+assert.deepEqual(['중2','초6','고1','초등학교 2학년',''].sort((a,b)=>gradeRank(a)-gradeRank(b)),['초등학교 2학년','초6','중2','고1','']);
+console.log('PASS: comment corrections preserve other people/numbers; elementary/middle/high/unknown grade order.');

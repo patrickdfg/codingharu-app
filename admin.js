@@ -438,7 +438,7 @@
   }
 
   // ---- 월말 기록표 ----
-  var monthlyState = { ids: null, month: null };
+  var monthlyState = { ids: null, month: null, grades: {} };
   function monthly() {
     var now = new Date(D.now || Date.now()), defMonth = now.getDate() <= 7 ? ym(new Date(now.getFullYear(), now.getMonth() - 1, 15).getTime()) : ym(now.getTime());
     view.append(el('h1', '월말 기록표'), el('p', '학생을 고르고 기록표를 만든 뒤 사진·의견·학습 진단을 넣으세요. 인쇄하거나 학생별 월간 리포트 PNG를 ZIP으로 저장할 수 있어요. 일괄 저장하면 학부모 리포트에도 반영돼요.', 'ad-note'));
@@ -446,14 +446,16 @@
     month.type = 'month'; month.min = '2026-11'; month.max = ym(Date.now()); month.value = monthlyState.month || defMonth; month.setAttribute('aria-label', '기록표 달');
     tools.append(month, g); card.appendChild(tools);
     var box = el('div', null, 'ad-checks'), picked = {};
+    function gradeOf(s){return monthlyState.grades[s.id]||'';}
+    function byGrade(a,b){return CHMonthlyReports.gradeRank(gradeOf(a))-CHMonthlyReports.gradeRank(gradeOf(b))||a.name.localeCompare(b.name,'ko');}
     (monthlyState.ids || []).forEach(function (id) { picked[id] = 1; });
     function drawList() {
       box.textContent = '';
-      var list = students().filter(function (s) { return g.value === '*' || (s.group || '') === g.value; }).sort(function (a, b) { return (a.group || '힣').localeCompare(b.group || '힣') || a.name.localeCompare(b.name); });
+      var list = students().filter(function (s) { return g.value === '*' || (s.group || '') === g.value; }).sort(byGrade);
       if (!monthlyState.ids) list.forEach(function (s) { if (s.status !== '휴원') picked[s.id] = 1; });
       var last = null;
       list.forEach(function (s) {
-        if ((s.group || '반 없음') !== last) { last = s.group || '반 없음'; box.appendChild(el('h4', last)); }
+        var grade=gradeOf(s)||'학년 미확인';if(grade!==last){last=grade;box.appendChild(el('h4',last));}
         var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = !!picked[s.id];
         c.onchange = function () { monthlyState.ids = monthlyState.ids || []; if (c.checked) picked[s.id] = 1; else delete picked[s.id]; invalidateMonthlySelection(); };
         l.append(c, document.createTextNode(s.name + (s.status === '휴원' ? ' (휴원)' : ''))); box.appendChild(l);
@@ -464,11 +466,13 @@
     var make = btn('기록표 만들기'), print = btn('인쇄 / PDF 저장', 'ghost', function () { window.print(); }); print.hidden = true;
     var editors=[],batchStatus=el('p','','ad-note'),download=btn('월간 리포트 저장·ZIP 다운로드'),diagnoseAll=btn('진단 초안 채우기','ghost'),saveProfiles=btn('학년·목표 정보 저장','ghost');download.hidden=diagnoseAll.hidden=saveProfiles.hidden=true;batchStatus.setAttribute('role','status');batchStatus.style.whiteSpace='pre-wrap';
     var bar = el('div', null, 'ad-bar'); bar.append(make, print, diagnoseAll,saveProfiles,download); card.append(bar,batchStatus);
-    function batchBusy(value){[make,print,diagnoseAll,saveProfiles,download,month,g].forEach(function(b){b.disabled=value;});box.querySelectorAll('input').forEach(function(c){c.disabled=value;});}
-    function invalidateMonthlySelection(){if(download){download.disabled=print.disabled=diagnoseAll.disabled=saveProfiles.disabled=true;batchStatus.textContent='학생이나 달을 바꿨어요. 기록표 만들기를 다시 눌러 주세요.';}}
+    function batchBusy(value){[make,print,diagnoseAll,saveProfiles,download,month,g,sortGrades].filter(Boolean).forEach(function(b){b.disabled=value;});box.querySelectorAll('input').forEach(function(c){c.disabled=value;});}
+    function invalidateMonthlySelection(){if(download){download.disabled=print.disabled=diagnoseAll.disabled=saveProfiles.disabled=true;if(sortGrades)sortGrades.disabled=true;batchStatus.textContent='학생이나 달을 바꿨어요. 기록표 만들기를 다시 눌러 주세요.';}}
     month.onchange=invalidateMonthlySelection;
     diagnoseAll.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.diagnose();}));batchStatus.textContent='빈 학습 진단에 초안을 채웠어요. 학생별로 검토·수정해 주세요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
-    saveProfiles.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.ready;}));await api('reportProfilesSave',{profiles:editors.map(function(e){return e.profile();})});batchStatus.textContent='학생 학년·목표·수업 관찰 정보를 저장했어요. 리포트는 아직 발행하지 않았어요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
+    function sortSheets(){editors.forEach(function(e){monthlyState.grades[e.student.id]=e.profile().grade;});editors.sort(function(a,b){return byGrade(a.student,b.student);});editors.forEach(function(e){out.appendChild(e.page);});drawList();}
+    var sortGrades=btn('학년순 정렬','ghost',function(){sortSheets();});bar.appendChild(sortGrades);sortGrades.hidden=true;
+    saveProfiles.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.ready;}));await api('reportProfilesSave',{profiles:editors.map(function(e){return e.profile();})});sortSheets();batchStatus.textContent='학생 학년·목표·수업 관찰 정보를 저장하고 학년순으로 정렬했어요. 리포트는 아직 발행하지 않았어요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
     download.onclick=async function(){batchBusy(true);try{await CHMonthlyReports.exportBatch(editors,function(message){batchStatus.textContent=message;});}catch(e){batchStatus.textContent=e.message;toast(e.message,true);}finally{batchBusy(false);}};
     view.appendChild(card);
     var out = el('div', null, 'mr-print'); view.appendChild(out);
@@ -484,13 +488,14 @@
       await loadGallery().catch(function () {});
       out.textContent = '';
       try{
-        var selected=ids.map(byId).sort(function(a,b){return(a.group||'').localeCompare(b.group||'')||a.name.localeCompare(b.name);});
+        var selected=ids.map(byId).sort(byGrade);
         for(var n=0;n<selected.length;n++){
           var student=selected[n];batchStatus.textContent=(n+1)+'/'+selected.length+' · '+student.name+' 월간 기록 확인 중…';
           var draft=await api('reportDraft',{studentId:student.id,month:selectedMonth},{timeoutMs:45000});
           var page=sheet(student,selectedMonth,stats[student.id]||null,draft);out.appendChild(page);editors.push(page.monthlyReportEditor);
         }
         await Promise.all(editors.map(function(e){return e.ready;}));
+        sortSheets();sortGrades.hidden=false;
         print.hidden=download.hidden=diagnoseAll.hidden=saveProfiles.hidden=false;download.disabled=false;
         batchStatus.textContent=ids.length+'명의 기록표를 준비했어요. 사진·의견·진단을 검토한 뒤 저장·다운로드하세요.';
       }catch(err){batchStatus.textContent=err.message;toast(err.message,true);}finally{batchBusy(false);}
@@ -552,20 +557,35 @@
     try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { saved = {}; }
     var noteFields={};
     function note(label, field, ph) {
-      page.appendChild(el('h4', label));
+      var heading=el('h4',label);page.appendChild(heading);
       var b = el('div', null, 'mr-box'); b.contentEditable = 'true'; b.setAttribute('role', 'textbox'); b.setAttribute('aria-label', s.name + ' ' + label);
       b.textContent = saved[field] || ''; if (!b.textContent) b.dataset.ph = ph;
       b.oninput = function () { saved[field] = b.innerText.slice(0, 800); try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {} };
       noteFields[field]=b;
       page.appendChild(b);
+      if(field==='comment'&&window.CHMonthlyReports){
+        var actions=el('span',null,'mr-note-actions no-print'),panel=el('div',null,'mr-polish no-print'),preview=el('textarea'),message=el('p','','ad-note'),before='';panel.hidden=true;preview.maxLength=400;preview.rows=5;preview.setAttribute('aria-label',s.name+' 의견 수정 미리보기');message.setAttribute('role','status');
+        function setComment(text){b.textContent=text;b.oninput();}
+        var undo=btn('되돌리기','small ghost',function(){setComment(before);undo.hidden=true;});undo.hidden=true;
+        var polish=btn('글 매끄럽게 다듬기','small ghost',function(){
+          var original=b.innerText.trim();if(!original){toast('먼저 선생님 의견을 써 주세요.',true);return;}
+          var result=CHMonthlyReports.polishComment(original,s,students());before=original;preview.value=result.text;panel.hidden=false;
+          message.textContent=result.nameCorrected?'첫 문장의 학생 이름을 현재 학생으로 바꿨어요. 원문과 비교해 확인해 주세요.':'맞춤법·띄어쓰기·자주 쓰는 표현을 정리했어요. 의미와 이름을 확인한 뒤 적용해 주세요.';
+        });
+        var apply=btn('수정 내용 적용','small',function(){if(preview.value.length>400){toast('의견은 400자까지 써 주세요.',true);return;}setComment(preview.value.trim());panel.hidden=true;undo.hidden=false;});
+        var cancel=btn('취소','small ghost',function(){panel.hidden=true;});
+        var saveOnly=btn('의견만 저장','small ghost',async function(){if(!page.monthlyReportEditor)return;saveOnly.disabled=true;try{await page.monthlyReportEditor.saveComment();toast(s.name+' 학생 의견을 저장했어요.');}catch(err){toast(err.message,true);}finally{saveOnly.disabled=false;}});
+        actions.append(polish,undo,saveOnly);heading.appendChild(actions);panel.append(message,preview,apply,cancel);page.appendChild(panel);
+      }
     }
     note('선생님 의견', 'comment', '');
     note('다음 달 계획', 'plan', '');
     if(window.CHMonthlyReports)page.monthlyReportEditor=CHMonthlyReports.attach(page,s,month,{
       read:function(){return {comment:noteFields.comment.innerText.trim(),plan:noteFields.plan.innerText.trim()};},
       restore:function(r){['comment','plan'].forEach(function(k){if(!Object.prototype.hasOwnProperty.call(saved,k))noteFields[k].textContent=r[k]||'';});},
-      lock:function(value){Object.keys(noteFields).forEach(function(k){noteFields[k].contentEditable=value?'false':'true';});}
+      lock:function(value){Object.keys(noteFields).forEach(function(k){noteFields[k].contentEditable=value?'false':'true';});page.querySelectorAll('.mr-note-actions button,.mr-polish button,.mr-polish textarea').forEach(function(n){n.disabled=value;});}
     },draft);
+    if(page.monthlyReportEditor)page.monthlyReportEditor.page=page;
     var sign = el('div', null, 'mr-sign'); sign.append(el('div', '담당 선생님 확인'), el('div', '학부모 확인')); page.appendChild(sign);
     if (s.slug) page.appendChild(el('p', '📁 학생 포트폴리오 ' + pfUrl(s) + ' — 비밀번호는 학생 로그인 번호 4자리예요. 완료한 수업·작품·타자 기록을 언제든 볼 수 있어요.', 'mr-pf'));
     page.appendChild(el('p', '코드마루 코딩·AI 탐구학원 · 010-9855-1322', 'mr-foot'));
