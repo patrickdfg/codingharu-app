@@ -17,6 +17,8 @@
     d.workbooks.forEach(function (w) {
       if (w.studentId !== student.id || !w.updatedAt || ym(w.updatedAt) !== month) return;
       var wb = String(w.workbook);
+      if (/^coding-games-easy-v\d/.test(wb) || /^(?:done:)?(?:coding\/(?:block-games|bounceball|parkour)(?:\/|$)|games\/)/.test(wb)) return;
+      if (w.project && w.total && w.done >= w.total) { done.push({title:cleanTitle(w.title),at:w.updatedAt}); return; }
       if (wb === 'python-robot-v1' || /^done:python\/robot\/(?:index\.html)?$/.test(wb)) {
         if (robotAdded) return; robotAdded = true;
         var r = robot || w;
@@ -29,13 +31,13 @@
       var t = cleanTitle(w.title);
       if (seen[t]) return; seen[t] = 1;
       if (w.total && w.done >= w.total) return;   // 다 끝낸 워크북은 '진행 중'에 넣지 않는다
-      progress.push({ title: t, done: w.done || 0, total: w.total || 0, at: w.updatedAt });
+      progress.push({ title: t, done: w.done || 0, total: w.total || 0, unit:w.unit, needsReview:w.needsReview, at: w.updatedAt });
     });
     done.sort(function (a, b) { return a.at - b.at; });
     progress.sort(function (a, b) { return b.at - a.at; });
     var earned = 0;
     (d.pointHistory || []).forEach(function (r) { if (r.studentId === student.id && r.at && ym(r.at) === month && r.amount > 0) earned += r.amount; });
-    return { done: done, progress: progress, earned: earned, points: student.points || 0, typing: Array.isArray(d.typing) ? d.typing : [] };
+    return { done: done, progress: progress, earned: earned, points: student.points || 0, typing: Array.isArray(d.typing) ? d.typing : [], studyDays:Array.isArray(d.studyDays)?d.studyDays.length:null };
   }
 
   // 글을 폭에 맞춰 어절(띄어쓰기) 단위로 줄을 나눈다. 한 어절이 한 줄보다 길 때만 글자 단위로 끊는다
@@ -92,10 +94,12 @@
         });
         y += 34;
       }
+      if(info.data.studyDays!==null && info.data.studyDays!==undefined)section('공부한 날',[info.data.studyDays+'일 · 앱 방문과 선생님 확인 기록 기준'],'');
       section('이번 달 완료한 수업', info.data.done.slice(0, 12).map(function (x) { return x.title; }).concat(info.data.done.length > 12 ? ['그 밖에 ' + (info.data.done.length - 12) + '개'] : []), '이번 달에는 완료로 표시한 수업이 없어요.');
-      section('진행 중인 워크북', info.data.progress.slice(0, 6).map(function (x) { return x.title + (x.needsReview ? ' · 진행 중 (차시 기록 확인 필요)' : x.unit ? ' · ' + x.done + '/' + x.total + x.unit + ' 진행 중' : x.total ? '  (' + x.done + ' / ' + x.total + ')' : ''); }), '이번 달에 저장된 워크북 기록이 없어요.');
+      section('진행 중인 워크북', info.data.progress.slice(0, 12).map(function (x) { return x.title + (x.needsReview ? ' · 진행 중 (세부 기록 확인 필요)' : x.unit ? ' · ' + x.done + '/' + x.total + x.unit + ' 진행 중' : x.total ? '  (' + x.done + ' / ' + x.total + ')' : ''); }), '이번 달에 저장된 워크북 기록이 없어요.');
       var typing = (info.data.typing || []).filter(function (r) { return (r.lang === 'ko' || r.lang === 'en') && Number.isFinite(r.speed) && r.speed > 0 && r.speed < 2000 && r.accuracy >= 0 && r.accuracy <= 100; });
       if (typing.length) section('타자 연습', typing.map(function (r) { return (r.lang === 'ko' ? '한글' : '영어') + (r.best ? ' 최고 ' : ' 최근 ') + r.speed + '타/분 · 정확도 ' + r.accuracy + '%'; }), '');
+      if (info.diagnosis) section('학습 진단', [info.diagnosis], '');
       if (info.plan) section('다음 달 계획', [info.plan], '');
       // 이번 달 수업 사진(넣은 장수만큼): 1장이면 넓게, 2장 이상이면 두 칸씩. 홀수면 마지막 한 장을 넓게. 칸에 맞게 가운데를 잘라 채운다
       var photos = (info.photos || []).filter(function (im) { return im && (im.naturalWidth || im.width); });
@@ -228,7 +232,7 @@
     }
     function build(job, data, images, readyLink) {
       var s = job.student;
-      var info = { name: data.student.name, group: data.student.group, month: job.month, plan: data.report ? data.report.plan : job.plan, comment: data.report ? data.report.comment : job.comment, data: collect(data, data.student, job.month), photos: images };
+      var info = { name: data.student.name, group: data.student.group, month: job.month, plan: data.report ? data.report.plan : job.plan, comment: data.report ? data.report.comment : job.comment, diagnosis: data.report && data.report.diagnosis, data: collect(data, data.student, job.month), photos: images };
       var canvas = draw(info);
       out.textContent = '';
       var img = el('img'); img.alt = info.name + ' 학생 ' + monthLabel(job.month) + ' 리포트'; img.src = canvas.toDataURL('image/png'); out.appendChild(img);

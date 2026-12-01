@@ -441,9 +441,9 @@
   var monthlyState = { ids: null, month: null };
   function monthly() {
     var now = new Date(D.now || Date.now()), defMonth = now.getDate() <= 7 ? ym(new Date(now.getFullYear(), now.getMonth() - 1, 15).getTime()) : ym(now.getTime());
-    view.append(el('h1', '월말 기록표'), el('p', '학생마다 A4 한 장짜리 한 달 학습 기록표를 만들어요. 선생님 의견을 쓰고 인쇄하거나 PDF로 저장해요. 의견은 이 기기에 저장돼요.', 'ad-note'));
+    view.append(el('h1', '월말 기록표'), el('p', '학생을 고르고 기록표를 만든 뒤 사진·의견·학습 진단을 넣으세요. 인쇄하거나 학생별 월간 리포트 PNG를 ZIP으로 저장할 수 있어요. 일괄 저장하면 학부모 리포트에도 반영돼요.', 'ad-note'));
     var card = el('div', null, 'ad-card no-print'), tools = el('div', null, 'ad-tools'), month = el('input'), g = groupSelect(true);
-    month.type = 'month'; month.value = monthlyState.month || defMonth; month.setAttribute('aria-label', '기록표 달');
+    month.type = 'month'; month.min = '2026-11'; month.max = ym(Date.now()); month.value = monthlyState.month || defMonth; month.setAttribute('aria-label', '기록표 달');
     tools.append(month, g); card.appendChild(tools);
     var box = el('div', null, 'ad-checks'), picked = {};
     (monthlyState.ids || []).forEach(function (id) { picked[id] = 1; });
@@ -459,27 +459,43 @@
         l.append(c, document.createTextNode(s.name + (s.status === '휴원' ? ' (휴원)' : ''))); box.appendChild(l);
       });
     }
-    g.onchange = function () { picked = {}; monthlyState.ids = null; drawList(); };
+    g.onchange = function () { picked = {}; monthlyState.ids = null; drawList(); if(download)download.disabled=true; };
     card.appendChild(box);
     var make = btn('기록표 만들기'), print = btn('인쇄 / PDF 저장', 'ghost', function () { window.print(); }); print.hidden = true;
-    var bar = el('div', null, 'ad-bar'); bar.append(make, print); card.appendChild(bar);
+    var editors=[],batchStatus=el('p','','ad-note'),download=btn('월간 리포트 저장·ZIP 다운로드'),diagnoseAll=btn('진단 초안 채우기','ghost'),saveProfiles=btn('학년·목표 정보 저장','ghost');download.hidden=diagnoseAll.hidden=saveProfiles.hidden=true;batchStatus.setAttribute('role','status');batchStatus.style.whiteSpace='pre-wrap';
+    var bar = el('div', null, 'ad-bar'); bar.append(make, print, diagnoseAll,saveProfiles,download); card.append(bar,batchStatus);
+    function batchBusy(value){[make,print,diagnoseAll,saveProfiles,download,month,g].forEach(function(b){b.disabled=value;});box.querySelectorAll('input').forEach(function(c){c.disabled=value;});}
+    month.onchange=function(){download.disabled=true;};
+    diagnoseAll.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.diagnose();}));batchStatus.textContent='빈 학습 진단에 초안을 채웠어요. 학생별로 검토·수정해 주세요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
+    saveProfiles.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.ready;}));await api('reportProfilesSave',{profiles:editors.map(function(e){return e.profile();})});batchStatus.textContent='학생 학년·목표·수업 관찰 정보를 저장했어요. 리포트는 아직 발행하지 않았어요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
+    download.onclick=async function(){batchBusy(true);try{await CHMonthlyReports.exportBatch(editors,function(message){batchStatus.textContent=message;});}catch(e){batchStatus.textContent=e.message;toast(e.message,true);}finally{batchBusy(false);}};
     view.appendChild(card);
     var out = el('div', null, 'mr-print'); view.appendChild(out);
     drawList();
     make.onclick = async function () {
       var ids = Object.keys(picked); if (!ids.length) { toast('학생을 골라 주세요.', true); return; }
-      monthlyState.month = month.value; make.disabled = true; out.textContent = ''; out.appendChild(el('p', '기록을 모으는 중…', 'ad-note no-print'));
+      if(!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month.value)||month.value<'2026-11'||month.value>ym(Date.now())){toast('2026년 11월부터 이번 달까지 골라 주세요.',true);return;}
+      var selectedMonth=month.value;monthlyState.ids=ids.slice();editors=[];batchStatus.textContent='';download.hidden=diagnoseAll.hidden=saveProfiles.hidden=true;
+      monthlyState.month = selectedMonth; batchBusy(true); out.textContent = ''; out.appendChild(el('p', '기록을 모으는 중…', 'ad-note no-print'));
       var stats = {};
-      try { stats = (await api('monthStats', { month: month.value })).stats || {}; }
+      try { stats = (await api('monthStats', { month: selectedMonth })).stats || {}; }
       catch (err) { toast('온 날·포인트 통계를 받지 못했어요(서버 새 버전 배포 필요). 수업 기록만으로 만들어요.', true); }
       await loadGallery().catch(function () {});
       out.textContent = '';
-      ids.map(byId).sort(function (a, b) { return (a.group || '').localeCompare(b.group || '') || a.name.localeCompare(b.name); }).forEach(function (s) { out.appendChild(sheet(s, month.value, stats[s.id] || null)); });
-      print.hidden = false; make.disabled = false;
-      toast(ids.length + '명의 기록표를 만들었어요. 의견을 쓰고 인쇄해요.');
+      try{
+        var selected=ids.map(byId).sort(function(a,b){return(a.group||'').localeCompare(b.group||'')||a.name.localeCompare(b.name);});
+        for(var n=0;n<selected.length;n+=3){
+          var group=selected.slice(n,n+3);batchStatus.textContent=Math.min(n+3,selected.length)+'/'+selected.length+'명 월간 기록 확인 중…';
+          var drafts=await Promise.all(group.map(function(student){return api('reportDraft',{studentId:student.id,month:selectedMonth});}));
+          group.forEach(function(student,i){var page=sheet(student,selectedMonth,stats[student.id]||null,drafts[i]);out.appendChild(page);editors.push(page.monthlyReportEditor);});
+        }
+        await Promise.all(editors.map(function(e){return e.ready;}));
+        print.hidden=download.hidden=diagnoseAll.hidden=saveProfiles.hidden=false;download.disabled=false;
+        batchStatus.textContent=ids.length+'명의 기록표를 준비했어요. 사진·의견·진단을 검토한 뒤 저장·다운로드하세요.';
+      }catch(err){batchStatus.textContent=err.message;toast(err.message,true);}finally{batchBusy(false);}
     };
   }
-  function sheet(s, month, st) {
+  function sheet(s, month, st, draft) {
     var done = doneIn(s.id, month).sort(function (a, b) { return a.updatedAt - b.updatedAt; });
     var prog = [], seen = {};
     D.workbooks.forEach(function (w) {
@@ -487,8 +503,11 @@
       if (w.studentId !== s.id || isDone(w) || wb === 'done-index' || /~\d+$/.test(wb) || ym(w.updatedAt) !== month || !w.total || w.done >= w.total) return;
       var t = clean(w.title); if (seen[t]) return; seen[t] = 1; prog.push({ t: t, done: w.done, total: w.total });
     });
+    var monthlyData=draft?CHReport.collect(draft,draft.student,month):null;
+    if(monthlyData){done=monthlyData.done.map(function(w){return {title:w.title,updatedAt:w.at};});prog=monthlyData.progress.map(function(w){return {t:w.title,done:w.done,total:w.total};});}
     var days = st ? st.days : Object.keys(D.visits.reduce(function (m, v) { if (v.studentId === s.id && v.day.slice(0, 7) === month) m[v.day] = 1; return m; }, {})).length;
     var earned = st ? st.earned : (D.pointHistory || []).filter(function (r) { return r.studentId === s.id && r.amount > 0 && ym(r.at) === month; }).reduce(function (a, r) { return a + r.amount; }, 0);
+    if(monthlyData){earned=monthlyData.earned;days=(draft.studyDays||[]).length;}
     var page = el('section', null, 'mr-sheet');
     var head = el('div', null, 'mr-head'), logo = el('img'); logo.src = 'icons/icon-192.png'; logo.width = 36; logo.height = 36; logo.alt = '';
     head.append(logo, el('h3', '코드마루 월말 학습 기록표'), el('span', monthLabel(month))); page.appendChild(head);
@@ -498,7 +517,7 @@
     });
     page.appendChild(info);
     var sum = el('div', null, 'mr-sum');
-    [[days + '일', '학원에서 공부한 날'], [done.length + '개', '완료한 수업'], ['+' + earned.toLocaleString(), '이번 달 받은 포인트'], [(s.points || 0).toLocaleString(), '누적 포인트']].forEach(function (x) { var d = el('div'); d.append(el('b', x[0]), el('span', x[1])); sum.appendChild(d); });
+    [[days + '일', '코드마루에서 공부한 날'], [done.length + '개', '완료한 수업'], ['+' + earned.toLocaleString(), '이번 달 받은 포인트'], [((monthlyData?monthlyData.points:s.points)||0).toLocaleString(), '누적 포인트']].forEach(function (x) { var d = el('div'); d.append(el('b', x[0]), el('span', x[1])); sum.appendChild(d); });
     page.appendChild(sum);
     page.appendChild(el('h4', '이번 달 완료한 수업'));
     // A4 한 장에 들어가게: 8개가 넘으면 두 줄씩(왼쪽·오른쪽) 놓고 최대 18개까지 적는다.
@@ -530,15 +549,22 @@
     }
     var key = 'codemaru-monthly-' + month + '-' + s.id, saved = {};
     try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { saved = {}; }
+    var noteFields={};
     function note(label, field, ph) {
       page.appendChild(el('h4', label));
       var b = el('div', null, 'mr-box'); b.contentEditable = 'true'; b.setAttribute('role', 'textbox'); b.setAttribute('aria-label', s.name + ' ' + label);
       b.textContent = saved[field] || ''; if (!b.textContent) b.dataset.ph = ph;
       b.oninput = function () { saved[field] = b.innerText.slice(0, 800); try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {} };
+      noteFields[field]=b;
       page.appendChild(b);
     }
     note('선생님 의견', 'comment', '');
     note('다음 달 계획', 'plan', '');
+    if(window.CHMonthlyReports)page.monthlyReportEditor=CHMonthlyReports.attach(page,s,month,{
+      read:function(){return {comment:noteFields.comment.innerText.trim(),plan:noteFields.plan.innerText.trim()};},
+      restore:function(r){['comment','plan'].forEach(function(k){if(!Object.prototype.hasOwnProperty.call(saved,k))noteFields[k].textContent=r[k]||'';});},
+      lock:function(value){Object.keys(noteFields).forEach(function(k){noteFields[k].contentEditable=value?'false':'true';});}
+    },draft);
     var sign = el('div', null, 'mr-sign'); sign.append(el('div', '담당 선생님 확인'), el('div', '학부모 확인')); page.appendChild(sign);
     if (s.slug) page.appendChild(el('p', '📁 학생 포트폴리오 ' + pfUrl(s) + ' — 비밀번호는 학생 로그인 번호 4자리예요. 완료한 수업·작품·타자 기록을 언제든 볼 수 있어요.', 'mr-pf'));
     page.appendChild(el('p', '코드마루 코딩·AI 탐구학원 · 010-9855-1322', 'mr-foot'));

@@ -29,7 +29,7 @@
       var photos = await Promise.all((d.report.photos || []).map(function (src) { return new Promise(function (resolve) { var image = new Image(); image.onload = function () { resolve(image); }; image.onerror = function () { resolve(null); }; image.src = src; }); }));
       if (id !== requestId) return;
       photos = photos.filter(Boolean); current = selected;
-      var info = { name: d.student.name, group: d.student.group, month: selected, plan: d.report.plan, comment: d.report.comment || '이 달의 선생님 한마디는 아직 없어요.', data: CHReport.collect(d, d.student, selected), photos: photos };
+      var info = { name: d.student.name, group: d.student.group, month: selected, plan: d.report.plan, comment: d.report.comment || '이 달의 선생님 한마디는 아직 없어요.', diagnosis: d.report.diagnosis, data: CHReport.collect(d, d.student, selected), photos: photos };
       var image = new Image(); image.alt = d.student.name + ' 학생 ' + label(selected) + ' 리포트'; image.src = CHReport.draw(info).toDataURL('image/png');
       var content = document.createDocumentFragment(); content.appendChild(image);
       $('out').replaceChildren(content); $('msg').hidden = true; navigation();

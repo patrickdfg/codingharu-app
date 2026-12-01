@@ -68,6 +68,22 @@
   g.addEventListener('online', flushPoints);
   g.setTimeout(flushPoints, 1000);
 
+  // 공부한 날의 기본은 학생이 앱을 연 날. 홈에서 수업을 고르기 전에도 남긴다.
+  var visitPending = false, visitRetryAt = 0;
+  function visitAppDay() {
+    var session=sget(K_SESSION), student=get(K_STUDENT);
+    if (!session || session.role!=='student' || !student || document.visibilityState==='hidden' || visitPending || Date.now()<visitRetryAt) return;
+    var day=new Date(Date.now()+9*3600000).toISOString().slice(0,10),key='codingharu-app-visit-'+student.id;
+    if(get(key)===day)return;
+    visitPending=true;
+    config().then(function(c){if(!c.on)return;return api('visit',{studentId:student.id,page:'app',title:'코드마루 앱 열기'}).then(function(){put(key,day);});}).catch(function(){visitRetryAt=Date.now()+30000;}).then(function(){visitPending=false;});
+  }
+  g.addEventListener('online',function(){visitRetryAt=0;visitAppDay();});
+  document.addEventListener('visibilitychange',visitAppDay);
+  document.addEventListener('pointerdown',visitAppDay,{passive:true});
+  document.addEventListener('keydown',visitAppDay,{passive:true});
+  g.setTimeout(visitAppDay,0);
+
   // 로그아웃하면 집 연습 열쇠(core.js 의 IndexedDB 'hkey')도 지운다. 교안 쪽(core.js 가 없는 곳)에서도 지울 수 있게 직접 연다
   function forgetHomeKey() {
     try { var r = indexedDB.open('codingharu', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
@@ -82,7 +98,7 @@
     forgetDevice: function () { put(K_TOKEN, null); put(K_STUDENT, null); sput(K_SESSION, null); sput(K_AUTH, null); forgetHomeKey(); },
     // 로그인 상태: role 은 student(이름+번호) · teacher(구글/마이크로소프트) · offline(기록 서버에 못 닿을 때 기록 없이)
     session: function () { return sget(K_SESSION); },
-    setSession: function (role, extra) { sput(K_SESSION, Object.assign({ role: role, at: Date.now() }, extra || {})); },
+    setSession: function (role, extra) { sput(K_SESSION, Object.assign({ role: role, at: Date.now() }, extra || {})); if(role==='student')visitAppDay(); },
     endSession: function () { sput(K_SESSION, null); sput(K_AUTH, null); put(K_STUDENT, null); forgetHomeKey(); },
     sessionOk: function () {
       var s = sget(K_SESSION); if (!s) return false;

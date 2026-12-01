@@ -15,7 +15,7 @@ const TABS_ = {
   workbooks: ['학생 번호', '학생 이름', '워크북 ID', '제목', '페이지', '완료', '전체', '처음 저장', '마지막 저장', '선생님', '기록(JSON)'],
   visits: ['날짜', '학생 번호', '학생 이름', '페이지', '제목', '처음 연 시각', '마지막 연 시각', '연 횟수'],
   points: ['학생 번호', '시각', '종류', '식별자', '점수', '사유', '지급자'],
-  reports: ['학생 번호', '달', '다음 달 계획', '선생님 한마디', '저장 시각', '선생님', '사진', '기록'],
+  reports: ['학생 번호', '달', '다음 달 계획', '선생님 한마디', '저장 시각', '선생님', '사진', '기록', '학습 진단'],
   parents: ['학생 번호', '학생 이름', '학부모 이메일', '수신 동의(Y)', '메모'],
   gallery: ['ID', '학생 번호', '학생 이름', '반', '제목', '주소', '종류', '소개', '공개 범위', '상태', '좋아요(학생 번호)', '올린 시각', '바꾼 시각', '파일 ID', '파일 이름', '파일 크기', '파쿠르 맵', '플레이 조회수', '오늘 플레이 학생']
 };
@@ -309,6 +309,7 @@ const ACTIONS_ = {
       const pr = PropertiesService.getScriptProperties();
       pr.setProperty('LAST_STUDENT_ID', String(Math.max(Number(pr.getProperty('LAST_STUDENT_ID')) || 0, Number(id) || 0)));
       sh.deleteRow(i + 2);
+      pr.setProperty('report-profile:' + id, '');
       const removed = {};
       [['workbooks', 0], ['visits', 1], ['points', 0], ['reports', 0], ['parents', 0], ['gallery', 1], ['learning', 0]].forEach(x => {
         removed[x[0]] = pruneRows_(x[0], x[1], id, x[0] === 'gallery' ? galleryTrash_ : null);
@@ -876,6 +877,7 @@ function pfStudyDays_(id) {
   if (typing) typing.runs.forEach(r => add(r.d));
   rows_('points').forEach(r => { if (String(r[0]) === id && r[6] === '자동') add(r[1]); });
   rows_('gallery').forEach(r => { if (String(r[1]) === id) add(r[11]); });
+  try { const profile=JSON.parse(PropertiesService.getScriptProperties().getProperty('report-profile:'+id)||'{}'); if(Array.isArray(profile.extraDays))profile.extraDays.forEach(add); } catch(e) {}
   return Object.keys(days).sort();
 }
 function pfStudent_(req) {
@@ -1149,14 +1151,14 @@ function parentLink_(id, month) {
 function reportStats_(student, month) {
   const id = String(student[0]);
   const workbooks = rows_('workbooks').filter(r => String(r[0]) === id && ymOf_(r[8]) === month)
-    .map(r => ({ studentId: id, workbook: String(r[2]), title: String(r[3]), done: Number(r[5]) || 0, total: Number(r[6]) || 0, updatedAt: r[8] instanceof Date ? r[8].getTime() : 0 }));
+    .map(r => ({ studentId: id, workbook: String(r[2]), title: String(r[3]), page: String(r[4] || ''), done: Number(r[5]) || 0, total: Number(r[6]) || 0, updatedAt: r[8] instanceof Date ? r[8].getTime() : 0 }));
   let pts; withLock_(() => { pts = rows_('points'); });
   const mine = pts.filter(r => String(r[0]) === id);
   const pointHistory = mine.filter(r => ymOf_(r[1]) === month).map(r => ({ studentId: id, at: r[1] instanceof Date ? r[1].getTime() : 0, amount: Number(r[4]) || 0 }));
   // 누적 포인트는 그 달 말까지의 합(지난 달 리포트에 오늘 누적이 나오지 않게)
   const p = month.split('-'), end = new Date(Number(p[0]), Number(p[1]), 1).getTime();
   const points = mine.filter(r => !(r[1] instanceof Date) || r[1].getTime() < end).reduce((s, r) => s + (Number(r[4]) || 0), 0);
-  return { workbooks: reportRobotProgress_(workbooks, id, month), pointHistory: pointHistory, points: points, typing: reportTyping_(id, month) };
+  return { workbooks: reportActivities_(reportRobotProgress_(workbooks, id, month), id, month), pointHistory: pointHistory, points: points, typing: reportTyping_(id, month) };
 }
 function reportTyping_(id, month) {
   const data = typingAll_(rows_('workbooks').filter(r => String(r[0]) === id))[id];
@@ -1212,18 +1214,45 @@ function reportRobotProgress_(workbooks, id, month) {
 }
 // 한 학생의 한 달 리포트 재료. 워크북 기록 내용(JSON)·PIN 은 보내지 않는다
 // 지난 달은 리포트를 저장할 때 남긴 기록(보낸 날의 모습)을 그대로 쓰고, 이번 달이나 기록이 없는 달만 지금 기록으로 계산한다
+function reportActivities_(workbooks, id, month) {
+  const game = w => /^coding-games-easy-v\d/.test(w.workbook) || /^(?:done:)?(?:coding\/(?:block-games|bounceball|parkour)(?:\/|$)|games\/)/.test(w.workbook) || /^(?:coding\/(?:block-games|bounceball|parkour)(?:\/|$)|games\/)/.test(w.page || '');
+  const block = w => w.workbook === 'coding-playground-v1' || /^done:coding\/blocks\.html/.test(w.workbook);
+  const filtered = workbooks.filter(w => !game(w)), related = filtered.filter(block);
+  if (!related.length) return filtered;
+  const all = rows_('workbooks').filter(r => String(r[0]) === id), row = all.find(r => String(r[2]) === 'coding-playground-v1');
+  let state = null;
+  if (row && row[8] instanceof Date && ymOf_(row[8]) <= month) {
+    try {
+      state = JSON.parse(row[10] || '{}');
+      const parts = Number(state.__parts) || 1;
+      if (parts > 100) throw Error('parts');
+      for (let n=2; n<=parts; n++) { const p=all.find(r => String(r[2]) === 'coding-playground-v1~'+n); if(!p || !(p[8] instanceof Date) || ymOf_(p[8])>month) throw Error('part'); Object.assign(state,JSON.parse(p[10]||'{}')); }
+      if (!Array.isArray(state.done)) state = null;
+    } catch(e) { state = null; }
+  }
+  const rest=filtered.filter(w => !block(w)), at=Math.max.apply(null,related.map(w => Number(w.updatedAt)||0));
+  if (!state) return rest.concat([{studentId:id,workbook:'coding-playground-v1',title:'블록으로 배우는 코딩',done:0,total:100,needsReview:true,updatedAt:at}]);
+  const titles=['로봇과 첫 번째 모험','틀린 블록을 찾아라','꼬마 화가의 작업실','반복하면 간단해져요','반복으로 그리는 도형','길을 보고 결정해요','도착할 때까지 탐험','반복 안에 또 반복','내가 움직이는 캐릭터','마지막 탐험 도전'];
+  titles.forEach((title,i) => {
+    const ids=Array.from({length:10},(_,j)=>(i+1)+'-'+(j+1)), done=ids.filter(key => state.done.indexOf(key)>=0).length;
+    const touched=done>0 || ids.some(key => Object.prototype.hasOwnProperty.call(state,'work:'+key)) || (Number.isInteger(state.last) && Math.floor(state.last/10)===i);
+    if(touched) rest.push({studentId:id,workbook:'coding-playground-project:'+(i+1),title:'블록으로 배우는 코딩 · '+title,done:done,total:10,unit:'단계',project:true,updatedAt:at});
+  });
+  return rest;
+}
 function reportData_(student, month) {
   const id = String(student[0]);
   const rep = rows_('reports').filter(r => String(r[0]) === id && String(r[1]) === month).pop();
   const snap = month < thisMonth_() ? reportSnap_(rep) : null;
   const st = snap || reportStats_(student, month);
-  const workbooks = reportRobotProgress_(st.workbooks, id, month), pointHistory = st.pointHistory, points = st.points;
+  const workbooks = reportActivities_(reportRobotProgress_(st.workbooks, id, month), id, month), pointHistory = st.pointHistory, points = st.points;
   const photos = rep ? reportPhotoIds_(rep).map(fid => { try { return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()); } catch (e) { return ''; } }).filter(Boolean) : [];
   return {
     student: { id: id, name: String(student[1]), group: String(student[3] || ''), points: points },
     workbooks: workbooks, pointHistory: pointHistory, month: month, now: Date.now(), saved: snap ? snap.at : 0,
     typing: Array.isArray(st.typing) ? st.typing : reportTyping_(id, month),
-    report: rep ? { plan: String(rep[2] || ''), comment: String(rep[3] || ''), photos: photos } : null
+    studyDays: pfStudyDays_(id).filter(day => day.slice(0,7) === month),
+    report: rep ? { plan: String(rep[2] || ''), comment: String(rep[3] || ''), photos: photos, diagnosis: String(rep[8] || '') } : null
   };
 }
 function reportEmail_(student, month) {
@@ -1231,7 +1260,7 @@ function reportEmail_(student, month) {
   const to = rows_('parents').filter(r => String(r[0]) === id && /^y/i.test(String(r[3]).trim()) && /@/.test(String(r[2]))).map(r => String(r[2]).trim());
   if (!to.length) return 0;
   const d = reportData_(student, month), p = month.split('-');
-  const done = d.workbooks.filter(w => w.workbook.indexOf('done:') === 0 && w.done > 0).length;
+  const done = d.workbooks.filter(w => (w.workbook.indexOf('done:') === 0 && w.done > 0) || ((w.project || (w.workbook === 'python-robot-v1' && w.unit === '차시')) && !w.needsReview && w.total > 0 && w.done >= w.total)).length;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const link = parentLink_(id, month);
   const inline = {}, ids = d.report ? reportPhotoIds_(rows_('reports').filter(r => String(r[0]) === id && String(r[1]) === month).pop() || []) : [];
@@ -1242,6 +1271,7 @@ function reportEmail_(student, month) {
     '<p>이번 달 완료한 수업 <b>' + done + '개</b> · 누적 포인트 <b>' + d.student.points + '</b></p>' +
     (d.report && d.report.comment ? '<p style="background:#efeaff;padding:12px 14px;border-radius:10px"><b>선생님 한마디</b><br>' + esc(d.report.comment).replace(/\n/g, '<br>') + '</p>' : '') +
     (d.report && d.report.plan ? '<p><b>다음 달 계획</b> ' + esc(d.report.plan) + '</p>' : '') +
+    (d.report && d.report.diagnosis ? '<p><b>학습 진단</b><br>' + esc(d.report.diagnosis).replace(/\n/g, '<br>') + '</p>' : '') +
     (pics ? '<p><b>이번 달 수업 사진</b></p>' + pics : '') +
     '<p><a href="' + link + '" style="display:inline-block;background:#5b3fa0;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">리포트 자세히 보기</a></p>' +
     '<p style="color:#5f586b;font-size:13px">코드마루 코딩·AI 탐구학원 · 010-9855-1322<br>이 메일을 받지 않으시려면 학원으로 알려 주세요.</p></div>';
@@ -1255,6 +1285,26 @@ Object.assign(ACTIONS_, {
     const student = student_(req.studentId), id = String(student[0]);
     const months = rows_('reports').filter(r => String(r[0]) === id && r[4] && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(String(r[1])) && String(r[1]) >= '2026-11' && String(r[1]) <= thisMonth_()).map(r => String(r[1]));
     return { reports: Array.from(new Set(months)).sort().reverse().map(m => ({month: m, link: parentLink_(id, m)})) };
+  },
+  reportDraft(req) {
+    teacher_(req.auth);
+    const student = student_(req.studentId), month = month_(req.month);
+    if (month < '2026-11' || month > thisMonth_()) throw new Error('리포트는 2026년 11월부터 이번 달까지만 볼 수 있어요.');
+    const result = reportData_(student, month);
+    try { result.profile = JSON.parse(PropertiesService.getScriptProperties().getProperty('report-profile:' + String(student[0])) || '{}'); } catch (e) { result.profile = {}; }
+    return result;
+  },
+  reportProfilesSave(req) {
+    teacher_(req.auth);
+    if (!Array.isArray(req.profiles) || req.profiles.length > 100) throw new Error('학생 정보를 다시 확인해 주세요.');
+    const profiles = req.profiles.map(p => {
+      const extraDays=Array.isArray(p.extraDays)?Array.from(new Set(p.extraDays.map(String))):[];
+      const today=Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd');
+      if(extraDays.length>200 || extraDays.some(day => !/^\d{4}-\d{2}-\d{2}$/.test(day) || day>today || isNaN(new Date(day+'T00:00:00Z').getTime()) || new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day))throw Error('보완할 공부 날짜는 실제 지난 날짜를 YYYY-MM-DD로 넣어 주세요.');
+      return {id:String(student_(p.id)[0]),grade:String(p.grade||'').slice(0,20),goal:String(p.goal||'').slice(0,120),observation:String(p.observation||'').slice(0,400),extraDays:extraDays};
+    });
+    withLock_(() => { const props = PropertiesService.getScriptProperties(); profiles.forEach(p => props.setProperty('report-profile:' + p.id, JSON.stringify(p))); });
+    return {saved: profiles.length};
   },
   reportSave(req) {
     const t = teacher_(req.auth), student = student_(req.studentId), month = month_(req.month);
@@ -1275,10 +1325,12 @@ Object.assign(ACTIONS_, {
       // 기록: 이번 달은 저장할 때마다 새로, 지난 달은 이미 남긴 기록을 지킨다(선생님이 '다시 계산'을 고르면 새로)
       const old = i >= 0 ? String(data[i][7] || '') : '';
       const snap = (month >= thisMonth_() || req.refresh === true || !reportSnap_(i >= 0 ? data[i] : null)) ? fresh : old;
-      const row = [String(student[0]), "'" + month, plan, comment, new Date(), t.email, ids.length ? JSON.stringify(ids) : '', snap];
+      const diagnosis = req.diagnosis == null ? (i >= 0 ? String(data[i][8] || '') : '') : pointsText_(String(req.diagnosis).slice(0, 1200));
+      const row = [String(student[0]), "'" + month, plan, comment, new Date(), t.email, ids.length ? JSON.stringify(ids) : '', snap, diagnosis];
       if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
       if (sh.getRange && sh.getRange(1, 7).getValue && sh.getRange(1, 7).getValue() === '') sh.getRange(1, 7).setValue('사진');
       if (sh.getRange && sh.getRange(1, 8).getValue && sh.getRange(1, 8).getValue() === '') sh.getRange(1, 8).setValue('기록');
+      if (sh.getRange && sh.getRange(1, 9).getValue && sh.getRange(1, 9).getValue() === '') sh.getRange(1, 9).setValue('학습 진단');
     });
     const sent = req.email ? reportEmail_(student, month) : 0;
     return { link: parentLink_(String(student[0]), month), sent: sent };

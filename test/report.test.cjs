@@ -14,7 +14,7 @@ const ctx = vm.createContext({
   Utilities: {
     getUuid: () => crypto.randomUUID(),
     computeHmacSha256Signature: (v, k) => [...crypto.createHmac('sha256', k).update(v).digest()].map(b => (b > 127 ? b - 256 : b)),
-    formatDate: (d, tz, f) => d.toISOString().slice(0, 7)
+    formatDate: (d, tz, f) => d.toISOString().slice(0, f === 'yyyy-MM-dd' ? 10 : 7)
   },
   Session: { getScriptTimeZone: () => 'Asia/Seoul' },
   MailApp: { sendEmail: m => sent.push(m) },
@@ -111,6 +111,18 @@ const withTyping=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'
 assert.equal(withTyping.typing[0].speed,145);assert.equal(withTyping.typing[0].accuracy,93);assert.equal(withTyping.typing[0].best,true);assert.equal(withTyping.typing[1].speed,72);assert.equal(withTyping.typing[1].best,false);
 assert.equal(run(`reportTyping_('1','2026-12')`)[0].speed,220);assert.equal(run(`reportTyping_('2','2026-11')`).length,0);
 // 4) PARENT_SECRET 을 지우면 예전 링크가 막힌다
+assert.throws(()=>run(`ACTIONS_.reportDraft({auth:'student',studentId:'1',month:'2026-11'})`),/권한/);
+assert.throws(()=>run(`ACTIONS_.reportProfilesSave({auth:'student',profiles:[]})`),/권한/);
+const beforeDraft={reports:tabs.reports.length,emails:sent.length};
+run(`ACTIONS_.reportProfilesSave({auth:'teacher',profiles:[{id:'1',grade:'초6',goal:'조건문 설명',observation:'교사만 보는 관찰'}]})`);
+const teacherDraft=run(`ACTIONS_.reportDraft({auth:'teacher',studentId:'1',month:'2026-11'})`);
+assert.equal(teacherDraft.profile.grade,'초6');assert.equal(tabs.reports.length,beforeDraft.reports);assert.equal(sent.length,beforeDraft.emails);
+run(`ACTIONS_.reportSave({auth:'teacher',studentId:'1',month:'2026-11',comment:'검토된 의견',diagnosis:'검토된 학습 진단'})`);
+let diagnosisReport=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`);
+assert.equal(diagnosisReport.report.diagnosis,'검토된 학습 진단');assert(!JSON.stringify(diagnosisReport).includes('교사만 보는 관찰'));
+run(`ACTIONS_.reportSave({auth:'teacher',studentId:'1',month:'2026-11',comment:'의견만 수정'})`);
+assert.equal(run(`ACTIONS_.reportDraft({auth:'teacher',studentId:'1',month:'2026-11'})`).report.diagnosis,'검토된 학습 진단');
+assert.equal(sent.length,beforeDraft.emails);
 delete props.PARENT_SECRET;
 assert.throws(() => run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`), /링크/);
 // Legacy whole-page flags cannot complete a 12-lesson course; later work cannot change November.
@@ -128,6 +140,13 @@ assert.equal(run(`reportRobotProgress_(robotFixture,'1','2026-11')`)[0].done,1);
 for(let n=1;n<=12;n++)for(const v of ['m0','m1','m2','p0','p1','p2'])robotProgress['L'+n+'-'+v]=true;
 robotRow[10]=JSON.stringify({progress:robotProgress});assert.equal(run(`reportRobotProgress_(robotFixture,'1','2026-12')`)[0].done,12);
 const reportClient={};vm.runInNewContext(fs.readFileSync(__dirname+'/../report.js','utf8'),{window:reportClient});
+const blockFixture=[{studentId:'1',workbook:'coding-playground-v1',title:'100단계',done:12,total:100,updatedAt:D(2026,11,17).getTime()},{studentId:'1',workbook:'coding-games-easy-v1',title:'게임',done:4,total:30,updatedAt:D(2026,11,17).getTime()}];ctx.blockFixture=blockFixture;
+const blockState={done:['1-1','1-2','1-3','1-4','1-5','1-6','1-7','1-8','1-9','1-10','2-1','2-2','2-2','999-1'],last:12,'work:2-3':{}};
+const blockRow=['1','김하루','coding-playground-v1','코딩','coding/blocks.html',12,100,D(2026,11,3),D(2026,11,17),'',JSON.stringify(blockState)];tabs.workbooks.push(blockRow);
+const blockRows=run(`reportActivities_(blockFixture,'1','2026-11')`);assert.equal(blockRows.length,2);assert.equal(blockRows[0].done,10);assert.equal(blockRows[1].done,2);assert(blockRows[0].title.includes('로봇과 첫 번째 모험'));
+const blocksCollected=reportClient.CHReport.collect({workbooks:blockRows},{id:'1'},'2026-11');assert.equal(blocksCollected.done.length,1);assert.equal(blocksCollected.progress[0].done,2);assert.equal(blocksCollected.progress[0].total,10);
+blockRow[8]=D(2026,12,1);assert.equal(run(`reportActivities_(blockFixture,'1','2026-11')`)[0].needsReview,true);
+assert.equal(reportClient.CHReport.collect({workbooks:[blockFixture[1]]},{id:'1'},'2026-11').progress.length,0);
 const collected=reportClient.CHReport.collect({workbooks:legacyRobot}, {id:'1'},'2026-11');assert.equal(collected.done.length,0);assert.equal(collected.progress[0].needsReview,true);
 const confirmed={studentId:'1',workbook:'python-robot-v1',title:'파이썬 로봇 코딩',done:2,total:12,unit:'차시',needsReview:false,updatedAt:D(2026,11,5).getTime()};
 const partial=reportClient.CHReport.collect({workbooks:[...legacyRobot,confirmed]}, {id:'1'},'2026-11');assert.equal(partial.done.length,0);assert.equal(partial.progress.length,1);assert.equal(partial.progress[0].done,2);
