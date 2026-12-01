@@ -58,7 +58,7 @@
       lock:function(value){busy=value;box.querySelectorAll('input,textarea,button').forEach(function(n){n.disabled=value;});notes.lock(value);},
       profile:profile,
       snapshot:async function(){await ready;await photoTask;var n=notes.read();if(n.comment.length>400||n.plan.length>120)throw Error(student.name+': 의견은 400자, 계획은 120자까지 써 주세요.');var p=profile();return {student:student,month:month,comment:n.comment,plan:n.plan,diagnosis:diagnosis.value.trim()||diagnose(data,p),profile:p,photos:changed?urls.slice():null};},
-      commit:function(){changed=false;try{localStorage.removeItem(draftKey);}catch(e){}},
+      commit:function(savedDiagnosis){changed=false;draftBase=savedDiagnosis||'';try{localStorage.removeItem(draftKey);}catch(e){}},
       diagnose:async function(){await ready;if(!diagnosis.value.trim()){diagnosis.value=diagnose(data,profile());saveDraft();}}
     };
   }
@@ -81,7 +81,7 @@
           var images=await Promise.all((d.report.photos||[]).map(loadImage));
           var canvas=CHReport.draw({name:d.student.name,group:d.student.group,month:d.month,comment:d.report.comment,plan:d.report.plan,diagnosis:d.report.diagnosis,photos:images,data:CHReport.collect(d,d.student,d.month)});
           var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});if(!blob)throw Error('이미지를 만들지 못했어요.');
-          files.push({name:job.month+'/'+safeName(job.student.name)+'_'+safeName(job.student.id)+'.png',blob:blob});editors[i].commit();if(progress)progress(job,blob);
+          files.push({name:job.month+'/'+safeName(job.student.name)+'_'+safeName(job.student.id)+'.png',blob:blob});editors[i].commit(d.report.diagnosis);if(progress)progress(job,blob);
         }catch(e){failures.push(job.student.name+': '+e.message);}
       }
       if(!files.length)throw Error('이미지를 만들지 못했어요. '+failures.join(' / '));
