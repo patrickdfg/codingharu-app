@@ -11,17 +11,71 @@
     var scale=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);
     var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.82);
   }
+  // 학생·월별로 표현을 순환해 바로 전 초안과 겹치지 않게 한다. 학습 사실은 같은 기록을 사용한다.
+  var diagnosisTurns=Object.create(null);
   function diagnose(data, profile) {
-    var d=CHReport.collect(data,data.student,data.month),lines=[];
-    if(d.studyDays!==null)lines.push('공부한 날: '+d.studyDays+'일이 기록되어 있습니다.');
-    lines.push('학습 상태: '+(d.done.length ? '이번 달 완료로 표시된 학습 항목은 '+d.done.length+'개입니다.' : '이번 달 저장된 기록에는 완료 표시가 없습니다. 진행 중인 활동을 중심으로 확인합니다.'));
-    if(d.progress.length){var p=d.progress[0];lines.push('현재 진도: '+p.title+(p.needsReview?'은 세부 완료 기록 확인이 필요합니다.':p.total?' · '+p.done+'/'+p.total+(p.unit||'항목')+' 진행 중입니다.':'을 진행 중입니다.'));}
-    if(d.typing.length)lines.push('타자 기록: '+d.typing.map(function(t){return (t.lang==='ko'?'한글':'영어')+' '+t.speed+'타/분, 정확도 '+t.accuracy+'%';}).join(' · ')+'.');
-    var low=/^초\s*[123]/.test(profile.grade||'');
-    lines.push('다음 학습: '+(low?'짧은 활동을 한 가지씩 끝내고, 사용한 순서와 조건을 말로 설명해 보는 연습을 권합니다.':'현재 활동을 끝낸 뒤 풀이 이유를 설명하고, 조건을 바꾼 응용 문제로 이해를 확인하는 것을 권합니다.'));
-    if(profile.goal)lines.push('학습 목표: '+profile.goal);
-    if(profile.observation)lines.push('수업 관찰: '+profile.observation);
-    return lines.join('\n').slice(0,1200);
+    profile=profile||{};
+    var d=CHReport.collect(data,data.student,data.month),grade=String(profile.grade||'').replace(/\s/g,''),
+      low=/^(?:초(?:등(?:학교)?)?[123]|유치|유아)/.test(grade),teen=/^(?:중|고)/.test(grade),
+      key=JSON.stringify([data.student.id,data.month]),turn=diagnosisTurns[key];
+    if(turn==null)turn=Math.floor(Math.random()*4);
+    diagnosisTurns[key]=turn+1;
+    function pick(a){return a[turn%a.length];}
+    var name=(data.student.name||'우리 학생')+' 학생',paras=[],learning=[],next=[],p=d.progress[0];
+    var opening=low?[
+      name+'의 배움 이야기를 전해드려요. 작은 도전 하나하나를 소중히 응원하고 있어요!',
+      name+'의 코딩 여행, 이번 달에는 어떤 발자국이 남았을까요? 배움의 한 걸음을 함께 살펴봐 주세요.',
+      name+'이 자기만의 속도로 배워 갈 수 있도록 따뜻하게 응원하고 있어요. 이번 달 활동을 전해드릴게요!',
+      name+'의 작은 배움도 반짝이는 경험이 될 수 있도록 함께하고 있어요. 이번 달 기록을 소개해 드려요.'
+    ]:teen?[
+      name+'의 이번 달 학습을 수행 기록과 다음 과제를 중심으로 정리했습니다.',
+      name+'의 학습 현황을 바탕으로, 성취한 내용과 개념 적용의 다음 단계를 살펴보았습니다.',
+      name+'의 이번 달 학습 과정에서 확인되는 성취와 앞으로의 학습 방향을 안내드립니다.',
+      name+'의 수행 기록을 검토하고, 문제 해결 역량을 확장하기 위한 학습 방향을 정리했습니다.'
+    ]:[
+      name+'의 이번 달 배움을 따뜻한 응원과 함께 전합니다.',
+      name+'의 학습 발걸음을 살펴보며, 다음 도전으로 이어 갈 내용을 정리해 보았습니다.',
+      name+'의 이번 달 활동을 소개합니다. 하나씩 쌓아 가는 배움이 좋은 밑거름이 되도록 함께하겠습니다.',
+      name+'의 배움 과정에서 확인된 내용과 앞으로의 도전을 함께 전해드립니다.'
+    ];
+    paras.push(pick(opening));
+    if(d.done.length){
+      var titles=d.done.slice(-2).map(function(x){return '「'+x.title+'」';}).join(', ');
+      learning.push('이번 달에는 '+titles+' 등을 포함해 '+d.done.length+'개 학습 항목을 마쳤'+(teen?'습니다.':'어요.'));
+      learning.push(pick(low?['하나씩 마친 활동에 큰 박수를 보내요!','완료까지 이어 간 배움의 발걸음이 참 기특해요!','작은 완주가 모여 다음 도전의 힘이 될 거예요.','끝까지 마무리한 경험을 듬뿍 칭찬해 주세요!']:teen?['과제를 완료한 성취는 다음 개념을 적용하는 데 유용한 기반이 됩니다.','학습 항목을 마무리한 점은 긍정적으로 평가할 수 있습니다.','이번 성취를 풀이 과정의 설명과 응용으로 연결해 나가겠습니다.','완료한 활동의 핵심 원리를 정리하면 이번 성취를 더욱 단단하게 만들 수 있습니다.']:['활동을 하나씩 마무리한 성취를 함께 칭찬해 주세요.','마무리까지 이어 간 경험에 따뜻한 박수를 보냅니다.','쌓아 온 성취가 다음 도전을 위한 힘이 되길 응원합니다.','완료한 활동은 앞으로의 배움에 든든한 밑거름이 될 것입니다.']));
+    }
+    if(p){
+      if(p.needsReview)learning.push('「'+p.title+'」은 세부 수행 기록을 더 확인한 뒤 학습 내용을 함께 살펴보겠'+(teen?'습니다.':'어요.'));
+      else if(p.total&&p.done>0){
+        learning.push('「'+p.title+'」은 '+p.done+'/'+p.total+(p.unit||'항목')+'까지 진행했'+(teen?'습니다.':'어요.'));
+        if(!d.done.length)learning.push(low?'차곡차곡 쌓인 배움의 발자국에 박수를 보내요!':teen?'진행한 학습을 바탕으로 핵심 개념을 점검하고 다음 과제로 연결하겠습니다.':'진행한 만큼의 작은 성취도 소중히 격려하겠습니다.');
+      }else learning.push('「'+p.title+'」의 다음 활동을 함께 살펴볼 예정'+(teen?'입니다.':'이에요.'));
+    }
+    if(!d.done.length&&!(p&&!p.needsReview&&p.done>0))learning.push(low?'작은 도전부터 편안하게 시작하고, 해낸 순간을 함께 기뻐해 주겠어요.':teen?'현재 저장된 기록만으로 이해도를 단정하지 않고, 수업 중 수행 과정과 설명을 함께 확인하겠습니다.':'완료 기록만으로 배움을 판단하지 않고, 수업 속 작은 도전도 함께 살피겠습니다.');
+    if(d.studyDays>0)learning.push('앱에 남은 학습 날짜는 '+d.studyDays+'일'+(teen?'입니다.':'이에요.'));
+    if(d.typing.length)learning.push(d.typing.map(function(t){return (t.lang==='ko'?'한글':'영어')+' 타자는 '+t.speed+'타/분'+(Number.isFinite(t.accuracy)?', 정확도 '+t.accuracy+'%':'');}).join(' · ')+(teen?'로 기록되어 있습니다. 정확한 입력 습관을 함께 점검하겠습니다.':low?'로 기록됐어요. 빠르기보다 바른 손가락 자리와 정확한 입력을 응원할게요!':'로 기록됐어요. 속도와 함께 정확한 입력 습관도 살펴보겠습니다.'));
+    paras.push(learning.join(' '));
+    if(profile.observation)paras.push('수업에서 함께 살펴본 모습: '+profile.observation);
+    next.push(pick(low?[
+      '다음에는 짧은 활동을 한 가지씩 해내며, 블록 친구들이 어떤 순서로 움직이는지 말로 들려주는 연습을 해볼 거예요.',
+      '다음 시간에는 짧은 활동을 하나 고르고, 순서와 조건을 바꿨을 때 어떤 일이 생길지 함께 맞혀 볼 거예요.',
+      '짧은 활동을 마친 뒤 “왜 이렇게 움직였을까?”를 이야기하며, 작은 발견을 함께 즐겨 보려고 해요.',
+      '다음에는 짧은 활동 속 순서와 조건을 말로 풀어 보고, 한 가지를 바꿔 다시 도전해 볼 거예요.'
+    ]:teen?[
+      '다음 단계에서는 풀이의 근거를 설명하고, 조건을 바꾼 응용 문제로 개념의 전이와 이해도를 점검하겠습니다.',
+      '이후에는 문제를 입력·처리·결과로 나누어 분석하고, 응용 문제에서 해결 전략을 검증하도록 지도하겠습니다.',
+      '다음 수업은 핵심 원리의 설명, 응용 문제의 설계, 실행 결과의 검증을 연결하는 방향으로 진행하겠습니다.',
+      '앞으로는 해결 과정을 논리적으로 정리하고, 응용 문제의 조건 변화에 맞춰 전략을 조정하는 연습을 하겠습니다.'
+    ]:[
+      '다음에는 풀이 이유를 자기 말로 설명하고, 조건을 조금 바꾼 응용 문제에 도전하며 배움을 넓혀 가겠습니다.',
+      '다음 시간에는 배운 원리를 말로 정리한 뒤 응용 문제에서 직접 확인하는 경험을 쌓아 가겠습니다.',
+      '앞으로는 결과를 먼저 예상하고 실행해 본 뒤, 응용 문제에서도 같은 원리를 찾아보도록 돕겠습니다.',
+      '다음 도전은 풀이를 설명하고 응용 문제의 조건을 하나씩 바꿔 보는 것입니다. 작은 성공을 함께 응원하겠습니다.'
+    ]));
+    if(profile.goal)next.push('학습 목표인 「'+profile.goal+'」도 함께 이어 가겠'+(teen?'습니다.':'어요.'));
+    next.push(pick(low?['우리 아이의 다음 반짝이는 도전도 기대해 주세요!','작은 성공마다 “해냈구나!” 하고 다정하게 응원해 주세요.','한 걸음씩 자라나는 배움을 함께 응원해 주세요!','스스로 해낸 순간을 함께 기뻐하며 다음 배움도 도와주겠어요.']:teen?['성취를 구체적으로 인정하면서, 스스로 해결 전략을 세울 수 있도록 지원하겠습니다.','학습 결과와 사고 과정을 균형 있게 살피며 다음 성장을 돕겠습니다.','현재의 성취를 기반으로 분석과 적용의 깊이를 더해 가겠습니다.','문제 해결 과정의 강점을 발견하고, 보완할 부분은 구체적인 과제로 안내하겠습니다.']:['다음 배움도 자신 있게 이어 갈 수 있도록 따뜻하게 함께하겠습니다.','작은 성취를 충분히 칭찬하며 다음 걸음도 응원하겠습니다.','자기만의 속도로 도전하며 성장할 수 있도록 돕겠습니다.','해낸 경험을 소중히 여기며 다음 도전도 함께하겠습니다.']));
+    paras.push(next.join(' '));
+    return paras.join('\n\n').slice(0,1200);
   }
   // UTF-8 이름을 지원하는 무압축 ZIP. PNG는 이미 압축되어 있어 재압축하지 않는다.
   var crcTable=Array.from({length:256},function(_,n){for(var j=0;j<8;j++)n=(n>>>1)^((n&1)?0xedb88320:0);return n>>>0;});
@@ -43,7 +97,7 @@
     var box=el('div',null,'mr-report-editor no-print'),status=el('p','저장된 리포트와 학생 정보를 확인하는 중…','ad-note'),fields={};
     box.appendChild(el('h4','월간 리포트 사진·학습 진단'));
     [['grade','학년',20],['goal','학습 목표',120],['observation','수업 관찰',400],['extraDays','앱 기록이 빠진 공부 날짜',2400]].forEach(function(f){var l=el('label',f[1]),input=el(f[0]==='observation'?'textarea':'input');input.maxLength=f[2];input.setAttribute('aria-label',student.name+' '+f[1]);if(f[0]==='extraDays')input.placeholder='예: 2026-11-24, 2026-11-30 (앱을 연 날은 자동 기록)';l.appendChild(input);fields[f[0]]=input;box.appendChild(l);});
-    var diagnosis=el('textarea');diagnosis.maxLength=1200;diagnosis.rows=6;diagnosis.setAttribute('aria-label',student.name+' 학습 진단');box.append(button('학습 진단 초안 만들기',function(){ready.then(function(){diagnosis.value=diagnose(data,profile());saveDraft();}).catch(showError);}),el('p','실제 기록을 정리한 초안입니다. 선생님이 검토·수정한 내용이 리포트에 들어가요.','ad-note'),diagnosis);
+    var diagnosis=el('textarea');diagnosis.maxLength=1200;diagnosis.rows=6;diagnosis.setAttribute('aria-label',student.name+' 학습 진단');box.append(button('학습 진단 초안 만들기',function(){ready.then(function(){diagnosis.value=diagnose(data,profile());saveDraft();}).catch(showError);}),el('p','누를 때마다 학년에 맞는 말투와 표현으로 다시 써요. 실제 기록을 바탕으로 한 초안이니 검토·수정한 뒤 저장해 주세요.','ad-note'),diagnosis);
     var pickLabel=el('label','수업 사진 (8장까지)'),pick=el('input'),thumbs=el('div',null,'report-thumbs');pick.type='file';pick.accept='image/*';pick.multiple=true;pick.setAttribute('aria-label',student.name+' 수업 사진');pickLabel.appendChild(pick);box.append(pickLabel,thumbs,status);page.appendChild(box);
     var data=null,urls=[],changed=false,photoTask=Promise.resolve(),busy=false,draftKey='codemaru-report-draft-'+month+'-'+student.id,draftBase='';
     function saveDraft(){try{localStorage.setItem(draftKey,JSON.stringify({base:draftBase,value:diagnosis.value}));}catch(e){}}

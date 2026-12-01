@@ -23,6 +23,11 @@ assert.equal(await p.locator('.mr-sheet').count(),2);assert.equal(await p.getByR
 await p.getByRole('textbox',{name:'학생가 선생님 의견',exact:true}).fill('학생가 검토 의견');await p.getByRole('textbox',{name:'학생나 선생님 의견',exact:true}).fill('학생나 검토 의견');
 await p.getByLabel('학생가 수업 관찰',{exact:true}).fill('설명을 차근차근 함');await p.getByRole('button',{name:'진단 초안 채우기',exact:true}).click();
 assert((await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue()).includes('짧은 활동'));assert((await p.getByLabel('학생나 학습 진단',{exact:true}).inputValue()).includes('응용 문제'));assert((await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue()).includes('설명을 차근차근 함'));
+const initialDiagnosis=await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue(),otherDiagnosis=await p.getByLabel('학생나 학습 진단',{exact:true}).inputValue();
+await p.locator('.mr-sheet').first().getByRole('button',{name:'학습 진단 초안 만들기',exact:true}).click();
+assert.notEqual(await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue(),initialDiagnosis);
+assert.equal(await p.getByLabel('학생나 학습 진단',{exact:true}).inputValue(),otherDiagnosis);
+assert.equal(requests.filter(q=>q.action==='reportSave').length,0,'regeneration stays a draft');
 const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,60,40);return c.toDataURL('image/png').split(',')[1];});
 const drop=p.locator('.mr-sheet').first().locator('.report-drop');
 await drop.evaluate((el,png)=>{const dt=new DataTransfer();for(let i=0;i<9;i++)dt.items.add(new File([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],'photo'+i+'.png',{type:'image/png'}));el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));},png);await p.getByText('사진은 학생마다 8장까지 골라 주세요.',{exact:true}).waitFor();assert.equal(await p.locator('.report-thumbs img').count(),0);
