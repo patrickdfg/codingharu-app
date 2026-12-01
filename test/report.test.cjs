@@ -125,4 +125,7 @@ for(let n=1;n<=12;n++)for(const v of ['m0','m1','m2','p0','p1','p2'])robotProgre
 robotRow[10]=JSON.stringify({progress:robotProgress});assert.equal(run(`reportRobotProgress_(robotFixture,'1','2026-12')`)[0].done,12);
 const reportClient={};vm.runInNewContext(fs.readFileSync(__dirname+'/../report.js','utf8'),{window:reportClient});
 const collected=reportClient.CHReport.collect({workbooks:legacyRobot}, {id:'1'},'2026-11');assert.equal(collected.done.length,0);assert.equal(collected.progress[0].needsReview,true);
+const confirmed={studentId:'1',workbook:'python-robot-v1',title:'파이썬 로봇 코딩',done:2,total:12,unit:'차시',needsReview:false,updatedAt:D(2026,11,5).getTime()};
+const partial=reportClient.CHReport.collect({workbooks:[...legacyRobot,confirmed]}, {id:'1'},'2026-11');assert.equal(partial.done.length,0);assert.equal(partial.progress.length,1);assert.equal(partial.progress[0].done,2);
+confirmed.done=12;assert.equal(reportClient.CHReport.collect({workbooks:[confirmed,...legacyRobot]}, {id:'1'},'2026-11').done.length,1);
 console.log('학부모 월간 리포트 서버·차시 완료 검증 통과');

@@ -31,6 +31,7 @@ for(const mode of ['race','photo','stale-error']){scenario=mode;await p.goto(url
  const photoRequest=mode==='photo'?p.waitForRequest('**/slow-photo.png'):null;
  await p.locator('#next').click();if(photoRequest)await photoRequest;await p.locator('#prev').click();await p.waitForTimeout(550);
  assert.equal(await p.locator('#out>img').count(),1);assert((await p.locator('#out>img').getAttribute('alt')).includes('11월'));assert.equal(await p.locator('#label').inputValue(),'2026-11');assert.equal(new URL(p.url()).searchParams.get('m'),'2026-11');assert(await p.locator('#msg').isHidden());}
+scenario='photo';await p.goto(url+'&m=2026-12');await p.waitForSelector('#out>img');assert.equal(await p.locator('#out img').count(),1);assert.equal(await p.locator('#out .photo').count(),0);
 scenario='missing';await p.goto(url+'&m=2026-12');await p.waitForFunction(()=>document.querySelector('#msg').textContent.includes('아직 작성'));assert.equal(await p.locator('#out>img').count(),0);assert.deepEqual(await p.locator('#label option:not(:disabled)').evaluateAll(xs=>xs.map(x=>x.value)),['2026-11']);assert(await p.locator('#next').isDisabled());
 await p.goto(url);await p.waitForSelector('#out>img');assert.equal(await p.locator('#label').inputValue(),'2026-11');assert(await p.locator('#prev').isDisabled());assert(await p.locator('#next').isDisabled());
 assert.equal(await p.evaluate(()=>CHReport.monthOf(Date.parse('2026-11-30T15:00:00Z'))),'2026-12');assert.equal(await p.evaluate(()=>CHReport.monthOf(Date.parse('2026-11-30T14:59:59Z'))),'2026-11');
