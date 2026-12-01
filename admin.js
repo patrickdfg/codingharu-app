@@ -455,17 +455,18 @@
       list.forEach(function (s) {
         if ((s.group || '반 없음') !== last) { last = s.group || '반 없음'; box.appendChild(el('h4', last)); }
         var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = !!picked[s.id];
-        c.onchange = function () { monthlyState.ids = monthlyState.ids || []; if (c.checked) picked[s.id] = 1; else delete picked[s.id]; };
+        c.onchange = function () { monthlyState.ids = monthlyState.ids || []; if (c.checked) picked[s.id] = 1; else delete picked[s.id]; invalidateMonthlySelection(); };
         l.append(c, document.createTextNode(s.name + (s.status === '휴원' ? ' (휴원)' : ''))); box.appendChild(l);
       });
     }
-    g.onchange = function () { picked = {}; monthlyState.ids = null; drawList(); if(download)download.disabled=true; };
+    g.onchange = function () { picked = {}; monthlyState.ids = null; drawList(); invalidateMonthlySelection(); };
     card.appendChild(box);
     var make = btn('기록표 만들기'), print = btn('인쇄 / PDF 저장', 'ghost', function () { window.print(); }); print.hidden = true;
     var editors=[],batchStatus=el('p','','ad-note'),download=btn('월간 리포트 저장·ZIP 다운로드'),diagnoseAll=btn('진단 초안 채우기','ghost'),saveProfiles=btn('학년·목표 정보 저장','ghost');download.hidden=diagnoseAll.hidden=saveProfiles.hidden=true;batchStatus.setAttribute('role','status');batchStatus.style.whiteSpace='pre-wrap';
     var bar = el('div', null, 'ad-bar'); bar.append(make, print, diagnoseAll,saveProfiles,download); card.append(bar,batchStatus);
     function batchBusy(value){[make,print,diagnoseAll,saveProfiles,download,month,g].forEach(function(b){b.disabled=value;});box.querySelectorAll('input').forEach(function(c){c.disabled=value;});}
-    month.onchange=function(){download.disabled=true;};
+    function invalidateMonthlySelection(){if(download){download.disabled=print.disabled=diagnoseAll.disabled=saveProfiles.disabled=true;batchStatus.textContent='학생이나 달을 바꿨어요. 기록표 만들기를 다시 눌러 주세요.';}}
+    month.onchange=invalidateMonthlySelection;
     diagnoseAll.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.diagnose();}));batchStatus.textContent='빈 학습 진단에 초안을 채웠어요. 학생별로 검토·수정해 주세요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
     saveProfiles.onclick=async function(){batchBusy(true);try{await Promise.all(editors.map(function(e){return e.ready;}));await api('reportProfilesSave',{profiles:editors.map(function(e){return e.profile();})});batchStatus.textContent='학생 학년·목표·수업 관찰 정보를 저장했어요. 리포트는 아직 발행하지 않았어요.';}catch(e){toast(e.message,true);}finally{batchBusy(false);}};
     download.onclick=async function(){batchBusy(true);try{await CHMonthlyReports.exportBatch(editors,function(message){batchStatus.textContent=message;});}catch(e){batchStatus.textContent=e.message;toast(e.message,true);}finally{batchBusy(false);}};

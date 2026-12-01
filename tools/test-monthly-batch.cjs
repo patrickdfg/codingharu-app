@@ -31,7 +31,8 @@ assert(saved['1'].comment.includes('학생가'));assert(saved['2'].comment.inclu
 await p.setViewportSize({width:390,height:844});assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1),JSON.stringify(await p.evaluate(()=>Array.from(document.querySelectorAll('body *')).filter(n=>n.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(n=>({tag:n.tagName,cls:n.className,width:n.getBoundingClientRect().width})))));await p.locator('.mr-report-editor').first().screenshot({path:path.join(os.tmpdir(),'codemaru-monthly-editor.png')});await p.setViewportSize({width:1280,height:900});
 // Failure is explicitly listed; successful students still receive a valid ZIP.
 failSecond=true;const partialDownload=p.waitForEvent('download');await p.getByRole('button',{name:'월간 리포트 저장·ZIP 다운로드'}).click();await partialDownload;await p.getByText(/실패\(재시도 필요\)/).waitFor();assert((await p.locator('.ad-card.no-print').innerText()).includes('학생나: fixture-save-failed'));
-assert.deepEqual(errors,[]);await context.close();console.log('PASS: real monthly UI, per-student context/notes/photos, saved-month read, reviewable diagnoses, no email, server-derived totals, valid UTF-8 PNG ZIP, partial failures disclosed.');
+await p.getByRole('checkbox',{name:'학생나',exact:true}).uncheck();assert(await p.getByRole('button',{name:'월간 리포트 저장·ZIP 다운로드'}).isDisabled());assert(await p.getByRole('button',{name:'인쇄 / PDF 저장',exact:true}).isDisabled());
+assert.deepEqual(errors,[]);await context.close();console.log('PASS: real monthly UI, per-student context/notes/photos, saved-month read, reviewable diagnoses, no email, server-derived totals, valid UTF-8 PNG ZIP, partial failures disclosed, selection changes invalidate export.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
