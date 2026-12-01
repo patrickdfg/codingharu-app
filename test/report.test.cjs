@@ -84,6 +84,28 @@ assert.equal(trashed.length, 2); assert.equal(JSON.parse(photoRow()[6]).length, 
 save([]);
 assert.equal(photoRow()[6], ''); assert.equal(trashed.length, 3);
 
+// Only saved months since November 2026 can be read; a nonexistent month never borrows another month's data.
+const current=run(`thisMonth_()`);
+const available=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`);
+assert.deepEqual(Array.from(available.availableMonths),['2026-11']);
+const missing=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-12'})`);
+assert.equal(missing.unavailable,true);assert.equal(missing.student,undefined);assert.equal(missing.workbooks,undefined);
+assert.equal(run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}'})`).month,'2026-11');
+assert.equal(run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-10'})`).unavailable,true);
+assert.throws(()=>run(`ACTIONS_.reportSave({auth:'teacher',studentId:'1',month:'2026-10',comment:'old'})`),/11월/);
+if(current>='2026-12'){
+ run(`ACTIONS_.reportSave({auth:'teacher',studentId:'1',month:'2026-12',comment:'12월만'})`);
+ const december=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-12'})`);
+ assert.equal(december.month,'2026-12');assert.equal(december.report.comment,'12월만');assert(december.workbooks.every(w=>new Date(w.updatedAt).toISOString().slice(0,7)==='2026-12'));
+ assert.equal(run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}'})`).month,'2026-12');
+}
+// Typing summaries use this student's selected month; an inaccurate fast run never replaces the qualified best.
+const typingState={runs:[{d:'2026-11-05',m:'단어',l:'ko',s:145,a:93},{d:'2026-11-06',m:'단어',l:'ko',s:500,a:40},{d:'2026-11-07',m:'문장',l:'en',s:72,a:70},{d:'2026-12-01',m:'단어',l:'ko',s:220,a:95}]};
+tabs.workbooks.push(['1','김하루','coding-typing-v1','타자연습','coding/typing/',1,9,D(2026,11,1),D(2026,12,1),'',JSON.stringify(typingState)]);
+run(`ACTIONS_.reportSave({auth:'teacher',studentId:'1',month:'2026-11',comment:'타수 포함',refresh:true})`);
+const withTyping=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`);
+assert.equal(withTyping.typing[0].speed,145);assert.equal(withTyping.typing[0].accuracy,93);assert.equal(withTyping.typing[0].best,true);assert.equal(withTyping.typing[1].speed,72);assert.equal(withTyping.typing[1].best,false);
+assert.equal(run(`reportTyping_('1','2026-12')`)[0].speed,220);assert.equal(run(`reportTyping_('2','2026-11')`).length,0);
 // 4) PARENT_SECRET 을 지우면 예전 링크가 막힌다
 delete props.PARENT_SECRET;
 assert.throws(() => run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`), /링크/);

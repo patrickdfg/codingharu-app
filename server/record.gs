@@ -1133,13 +1133,24 @@ function reportStats_(student, month) {
   // 누적 포인트는 그 달 말까지의 합(지난 달 리포트에 오늘 누적이 나오지 않게)
   const p = month.split('-'), end = new Date(Number(p[0]), Number(p[1]), 1).getTime();
   const points = mine.filter(r => !(r[1] instanceof Date) || r[1].getTime() < end).reduce((s, r) => s + (Number(r[4]) || 0), 0);
-  return { workbooks: workbooks, pointHistory: pointHistory, points: points };
+  return { workbooks: workbooks, pointHistory: pointHistory, points: points, typing: reportTyping_(id, month) };
+}
+function reportTyping_(id, month) {
+  const data = typingAll_(rows_('workbooks').filter(r => String(r[0]) === id))[id];
+  if (!data) return [];
+  return ['ko', 'en'].map(lang => {
+    const runs = data.runs.filter(r => r.l === lang && r.d.slice(0, 7) === month);
+    if (!runs.length) return null;
+    const passed = runs.filter(r => r.a >= 80);
+    const chosen = passed.length ? passed.reduce((best, r) => r.s > best.s ? r : best) : runs[runs.length - 1];
+    return { lang: lang, speed: chosen.s, accuracy: chosen.a, best: passed.length > 0 };
+  }).filter(Boolean);
 }
 // 저장해 둔 그 달 리포트 기록(보낸 날의 숫자·목록). 없거나 깨졌으면 null
 function reportSnap_(row) { try { const o = JSON.parse(String((row && row[7]) || '')); return o && Array.isArray(o.workbooks) ? o : null; } catch (e) { return null; } }
 // 저장할 기록: 시트 칸(5만 자)에 들어가게 줄인다
 function reportSnapText_(st) {
-  const o = { v: 1, at: Date.now(), workbooks: st.workbooks.slice(0, 300), pointHistory: st.pointHistory.slice(0, 400), points: st.points };
+  const o = { v: 1, at: Date.now(), workbooks: st.workbooks.slice(0, 300), pointHistory: st.pointHistory.slice(0, 400), points: st.points, typing: st.typing || [] };
   let t = JSON.stringify(o);
   while (t.length > 45000 && (o.workbooks.length > 20 || o.pointHistory.length > 1)) {
     if (o.pointHistory.length > 1) { const sum = o.pointHistory.reduce((a, r) => a + (r.amount > 0 ? r.amount : 0), 0); o.pointHistory = [{ studentId: o.pointHistory[0].studentId, at: o.pointHistory[0].at, amount: sum }]; }
@@ -1161,6 +1172,7 @@ function reportData_(student, month) {
   return {
     student: { id: id, name: String(student[1]), group: String(student[3] || ''), points: points },
     workbooks: workbooks, pointHistory: pointHistory, month: month, now: Date.now(), saved: snap ? snap.at : 0,
+    typing: Array.isArray(st.typing) ? st.typing : reportTyping_(id, month),
     report: rep ? { plan: String(rep[2] || ''), comment: String(rep[3] || ''), photos: photos } : null
   };
 }
@@ -1190,6 +1202,7 @@ Object.assign(ACTIONS_, {
   // 선생님: 그 달의 계획·한마디 저장(같은 학생·달이면 덮어씀). email 이 true 면 학부모 이메일로도 보낸다
   reportSave(req) {
     const t = teacher_(req.auth), student = student_(req.studentId), month = month_(req.month);
+    if (month < '2026-11' || month > thisMonth_()) throw new Error('리포트는 2026년 11월부터 이번 달까지만 작성할 수 있어요.');
     const plan = pointsText_(String(req.plan || '').slice(0, 120)), comment = pointsText_(String(req.comment || '').slice(0, 400));
     // 사진: req.photos 가 배열이면 이 달 사진을 그것으로 바꾼다(빈 배열이면 지움), 없으면 전에 올린 사진을 그대로 둔다
     const newPhotos = Array.isArray(req.photos) ? reportPhotoCheck_(req.photos) : null;
@@ -1225,7 +1238,11 @@ Object.assign(ACTIONS_, {
     const id = String(req.s || ''), t = String(req.t || '');
     if (!id || t.length !== 32 || t !== parentToken_(id)) throw new Error('링크가 올바르지 않거나 만료되었어요. 학원에 새 링크를 요청해 주세요.');
     const student = student_(id);
-    return reportData_(student, month_(req.m || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM')));
+    const availableMonths = rows_('reports').filter(r => String(r[0]) === id && r[4]).map(r => String(r[1]).replace(/^'/, ''))
+      .filter((m, i, a) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m >= '2026-11' && m <= thisMonth_() && a.indexOf(m) === i).sort();
+    const selected = req.m ? month_(req.m) : availableMonths[availableMonths.length - 1];
+    if (!selected || availableMonths.indexOf(selected) < 0) return { unavailable: true, availableMonths: availableMonths };
+    return Object.assign(reportData_(student, selected), { availableMonths: availableMonths });
   }
 });
 // ---- 월간 리포트 사진: 시트 주인 Drive 의 따로 둔 폴더(공유하지 않음). 한 달에 학생마다 8장까지, 한 장 1.5MB(JPEG) 까지 ----

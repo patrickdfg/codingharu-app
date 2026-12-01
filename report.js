@@ -5,7 +5,7 @@
   var FONT = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
-  function ym(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function ym(ms) { var d = new Date(Number(ms) + 9 * 3600000); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); }
   function monthLabel(v) { var p = v.split('-'); return p[0] + '년 ' + Number(p[1]) + '월'; }
   function cleanTitle(t) { return String(t || '').replace(/\s*[·|]\s*코드마루\s*$/, '').trim() || '이름 없는 수업'; }
 
@@ -26,7 +26,7 @@
     progress.sort(function (a, b) { return b.at - a.at; });
     var earned = 0;
     (d.pointHistory || []).forEach(function (r) { if (r.studentId === student.id && r.at && ym(r.at) === month && r.amount > 0) earned += r.amount; });
-    return { done: done, progress: progress, earned: earned, points: student.points || 0 };
+    return { done: done, progress: progress, earned: earned, points: student.points || 0, typing: Array.isArray(d.typing) ? d.typing : [] };
   }
 
   // 글을 폭에 맞춰 어절(띄어쓰기) 단위로 줄을 나눈다. 한 어절이 한 줄보다 길 때만 글자 단위로 끊는다
@@ -85,6 +85,8 @@
       }
       section('이번 달 완료한 수업', info.data.done.slice(0, 12).map(function (x) { return x.title; }).concat(info.data.done.length > 12 ? ['그 밖에 ' + (info.data.done.length - 12) + '개'] : []), '이번 달에는 완료로 표시한 수업이 없어요.');
       section('진행 중인 워크북', info.data.progress.slice(0, 6).map(function (x) { return x.title + (x.total ? '  (' + x.done + ' / ' + x.total + ')' : ''); }), '이번 달에 저장된 워크북 기록이 없어요.');
+      var typing = (info.data.typing || []).filter(function (r) { return (r.lang === 'ko' || r.lang === 'en') && Number.isFinite(r.speed) && r.speed > 0 && r.speed < 2000 && r.accuracy >= 0 && r.accuracy <= 100; });
+      if (typing.length) section('타자 연습', typing.map(function (r) { return (r.lang === 'ko' ? '한글' : '영어') + (r.best ? ' 최고 ' : ' 최근 ') + r.speed + '타/분 · 정확도 ' + r.accuracy + '%'; }), '');
       if (info.plan) section('다음 달 계획', [info.plan], '');
       // 이번 달 수업 사진(넣은 장수만큼): 1장이면 넓게, 2장 이상이면 두 칸씩. 홀수면 마지막 한 장을 넓게. 칸에 맞게 가운데를 잘라 채운다
       var photos = (info.photos || []).filter(function (im) { return im && (im.naturalWidth || im.width); });
@@ -132,13 +134,13 @@
     who.setAttribute('aria-label', '학생 선택'); who.required = true;
     var blank = el('option', '학생을 선택하세요'); blank.value = ''; who.appendChild(blank);
     students.forEach(function (s) { var o = el('option', s.name + (s.group ? ' · ' + s.group : '')); o.value = s.id; who.appendChild(o); });
-    month.type = 'month'; month.value = ym(d.now || Date.now()); month.required = true; month.setAttribute('aria-label', '리포트 달');
+    month.type = 'month'; month.min = '2026-11'; month.max = ym(Date.now()); month.value = ym(d.now || Date.now()); month.required = true; month.setAttribute('aria-label', '리포트 달');
     plan.type = 'text'; plan.maxLength = 120; plan.placeholder = '다음 달 계획 (선택)'; plan.setAttribute('aria-label', '다음 달 계획');
     comment.maxLength = 400; comment.rows = 3; comment.placeholder = '선생님 한마디 (학부모님께 전할 말)'; comment.setAttribute('aria-label', '선생님 한마디'); comment.required = true;
     make.type = 'submit';
     // 수업 사진(선택, 8장까지): 기기에서 가로·세로 1280 이하 JPEG 로 줄여 둔다. 리포트 그림·학부모 링크·이메일에 함께 들어간다
     var photoBox = el('div', null, 'report-photos'), pick = el('input'), thumbs = el('div', null, 'report-thumbs');
-    var photos = [], photosChanged = false, MAXP = 8;
+    var photos = [], photosChanged = false, MAXP = 8, photoVersion = 0, buildVersion = 0;
     pick.type = 'file'; pick.accept = 'image/*'; pick.multiple = true; pick.setAttribute('aria-label', '수업 사진 고르기 (8장까지)');
     var pickLabel = el('label', '수업 사진 (선택 · 8장까지) ', 'report-pick'); pickLabel.appendChild(pick);
     photoBox.append(pickLabel, thumbs);
@@ -162,46 +164,72 @@
       photos.forEach(function (p, i) {
         var f = el('figure'), im = el('img'), x = el('button', '✕');
         im.src = p.url; im.alt = '수업 사진 ' + (i + 1); x.type = 'button'; x.setAttribute('aria-label', '사진 ' + (i + 1) + ' 빼기');
-        x.onclick = function () { photos.splice(i, 1); photosChanged = true; drawThumbs(); };
+        x.onclick = function () { photoVersion++; make.disabled = false; photos.splice(i, 1); photosChanged = true; invalidate(); drawThumbs(); };
         f.append(im, x); thumbs.appendChild(f);
       });
       pick.disabled = photos.length >= MAXP;
     }
     pick.onchange = function () {
+      var version = ++photoVersion; invalidate(); make.disabled = true; pick.disabled = true;
       var files = Array.prototype.slice.call(pick.files || []).filter(function (f) { return /^image\//.test(f.type); });
       if (photos.length + files.length > MAXP) say('사진은 ' + MAXP + '장까지예요. 앞의 ' + (MAXP - photos.length) + '장만 넣었어요.');
       files = files.slice(0, MAXP - photos.length); pick.value = '';
-      Promise.all(files.map(shrink)).then(function (list) { list.forEach(function (p) { if (p) photos.push(p); }); photosChanged = true; drawThumbs(); });
+      Promise.all(files.map(shrink)).then(function (list) { if (version !== photoVersion) return; list.forEach(function (p) { if (p) photos.push(p); }); photosChanged = true; make.disabled = false; invalidate(); drawThumbs(); });
     };
-    who.onchange = function () { photos = []; photosChanged = false; drawThumbs(); };
+    function resetSelection() { photoVersion++; photos = []; photosChanged = false; make.disabled = false; comment.value = ''; refresh.checked = false; drawThumbs(); invalidate(); }
+    who.onchange = resetSelection;
     var refresh = el('input'), refreshLab = el('label', null, 'report-refresh'); refresh.type = 'checkbox';
     refreshLab.append(refresh, document.createTextNode(' 지난 달 숫자를 지금 기록으로 다시 계산 (보통은 그대로 두세요)'));
     function refreshUi() { refreshLab.hidden = !(month.value && month.value < ym(Date.now())); if (refreshLab.hidden) refresh.checked = false; }
-    month.addEventListener('change', refreshUi); refreshUi();
+    month.addEventListener('change', function () { resetSelection(); refreshUi(); }); refreshUi();
     form.append(who, month, plan, comment, photoBox, refreshLab, make);
     var out = el('div', null, 'report-out');
     wrapEl.append(form, out);
     box.appendChild(wrapEl);
+    function invalidate() { buildVersion++; make.disabled = false; if (out) out.replaceChildren(); }
+    plan.addEventListener('input', invalidate); comment.addEventListener('input', invalidate); refresh.addEventListener('change', invalidate);
     form.onsubmit = function (e) {
       e.preventDefault();
       var s = students.filter(function (x) { return x.id === who.value; })[0]; if (!s) return;
       // 지난 달은 저장해 둔 기록(보낸 날의 숫자·목록)으로 그린다. '다시 계산'을 고르면 지금 기록으로 새로 만든다
-      var usePast = month.value < ym(Date.now()) && !refresh.checked;
-      (usePast ? CHRecord.api('reportSnapshot', { auth: CHRecord.auth(), studentId: s.id, month: month.value }).then(function (o) { return (o && o.snap) || null; }, function () { return null; }) : Promise.resolve(null))
-        .then(function (snap) { build(s, snap); });
+      if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month.value) || (month.value < '2026-11' || month.value > ym(Date.now()))) { say('리포트는 2026년 11월부터 작성할 수 있어요.'); return; }
+      var job = { version: ++buildVersion, student: s, month: month.value, plan: plan.value.trim(), comment: comment.value.trim(), refresh: refresh.checked, sending: photosChanged ? photos.slice() : null };
+      out.replaceChildren(); make.disabled = true; say('선택한 달의 기록을 확인하고 리포트를 만드는 중이에요…');
+      // Use the server's full monthly data, not the admin summary's latest 200 point rows.
+      saveJob(job, false).then(function (saved) {
+        if (job.version !== buildVersion) return;
+        if (!saved.link) throw new Error('학부모 링크를 받지 못했어요. 다시 만들어 주세요.');
+        var params = new URL(saved.link, location.href).searchParams;
+        if (params.get('s') !== s.id) throw new Error('리포트 학생 정보가 맞지 않아요. 다시 만들어 주세요.');
+        return CHRecord.api('parentReport', { s: params.get('s'), t: params.get('t'), m: job.month }).then(function (data) {
+          if (job.version !== buildVersion) return;
+          if (data.unavailable || data.month !== job.month || !data.student || data.student.id !== s.id) throw new Error('선택한 학생·달의 리포트를 확인하지 못했어요.');
+          return Promise.all(((data.report && data.report.photos) || []).map(function (src) { return new Promise(function (resolve) { var image = new Image(); image.onload = function () { resolve(image); }; image.onerror = function () { resolve(null); }; image.src = src; }); })).then(function (images) {
+            if (job.version !== buildVersion) return;
+            build(job, data, images.filter(Boolean), saved.link);
+          });
+        });
+      }).catch(function (error) { if (job.version === buildVersion) say(error.message || '리포트를 만들지 못했어요.'); }).then(function () { if (job.version === buildVersion) make.disabled = false; });
     };
-    function build(s, snap) {
-      var info = { name: s.name, group: s.group, month: month.value, plan: plan.value.trim(), comment: comment.value.trim(), data: snap ? collect({ workbooks: snap.workbooks || [], pointHistory: snap.pointHistory || [] }, { id: s.id, points: snap.points || 0 }, month.value) : collect(d, s, month.value), photos: photos.map(function (p) { return p.img; }) };
+    function saveJob(job, email) {
+      var req = { auth: CHRecord.auth(), studentId: job.student.id, month: job.month, plan: job.plan, comment: job.comment, email: !!email, refresh: job.refresh };
+      var sending = job.sending;
+      if (sending) req.photos = sending.map(function (p) { return p.url; });
+      return CHRecord.api('reportSave', req).then(function (result) { job.sending = null; if (sending && job.version === buildVersion) photosChanged = false; return result; });
+    }
+    function build(job, data, images, readyLink) {
+      var s = job.student;
+      var info = { name: data.student.name, group: data.student.group, month: job.month, plan: data.report ? data.report.plan : job.plan, comment: data.report ? data.report.comment : job.comment, data: collect(data, data.student, job.month), photos: images };
       var canvas = draw(info);
       out.textContent = '';
-      var img = el('img'); img.alt = s.name + ' 학생 ' + monthLabel(month.value) + ' 리포트'; img.src = canvas.toDataURL('image/png'); out.appendChild(img);
-      var fname = '코드마루_' + s.name + '_' + month.value + '.png';
+      var img = el('img'); img.alt = info.name + ' 학생 ' + monthLabel(job.month) + ' 리포트'; img.src = canvas.toDataURL('image/png'); out.appendChild(img);
+      var fname = '코드마루_' + info.name + '_' + job.month + '.png';
       // 카톡 보내기 한 번에 그림 + 안내글(학부모 링크 포함)을 넘긴다.
       // navigator.share 는 누른 순간에 바로 불러야 해서(서버를 기다리면 막힌다) 그림 파일과 링크를 미리 준비해 둔다.
-      var file = null, link = '', linkNote = el('p', '학부모 링크를 준비하는 중…', 'report-link');
+      var file = null, link = readyLink, linkNote = el('p', '학부모 링크 준비됨 · 안내글에 함께 들어가요', 'report-link');
       canvas.toBlob(function (blob) { file = new File([blob], fname, { type: 'image/png' }); }, 'image/png');
       function message() {
-        return '[코드마루] ' + s.name + ' 학생 ' + monthLabel(info.month) + ' 리포트를 보내드려요.\n' +
+        return '[코드마루] ' + info.name + ' 학생 ' + monthLabel(info.month) + ' 리포트를 보내드려요.\n' +
           '이번 달 완료한 수업 ' + info.data.done.length + '개 · 포인트 +' + info.data.earned.toLocaleString() +
           (link ? '\n\n리포트 자세히 보기(언제든 다시 열 수 있어요)\n' + link : '');
       }
@@ -229,10 +257,7 @@
       var bar2 = el('div', null, 'bar'), mailBtn = el('button', '학부모 이메일로도 보내기'), nextBtn = el('button', '다음 학생 →');
       mailBtn.type = nextBtn.type = 'button'; mailBtn.className = nextBtn.className = 'ghost';
       function saveReport(email) {
-        var req = { auth: CHRecord.auth(), studentId: s.id, month: info.month, plan: info.plan, comment: info.comment, email: !!email, refresh: !!refresh.checked };
-        var sending = photosChanged ? photos.slice() : null;
-        if (sending) req.photos = sending.map(function (p) { return p.url; });   // 사진을 바꿨을 때만 보낸다(안 보내면 서버가 전에 올린 사진을 그대로 둔다)
-        return CHRecord.api('reportSave', req).then(function (r) { if (sending) photosChanged = false; return r; })
+        return saveJob(job, email)
           .catch(function (err) { throw new Error(/알 수 없는 요청/.test(err.message) ? '기록 서버(Apps Script)를 새 버전으로 배포해야 학부모 링크·이메일을 쓸 수 있어요. 그림은 지금도 보낼 수 있어요.' : err.message); });
       }
       mailBtn.onclick = function () {
@@ -243,17 +268,14 @@
       var idx = who.selectedIndex, last = idx >= who.options.length - 1;
       nextBtn.disabled = last; if (last) nextBtn.textContent = '마지막 학생이에요';
       nextBtn.onclick = function () {   // 달·계획은 그대로 두고 학생과 한마디만 바꾼다
-        who.selectedIndex = idx + 1; comment.value = ''; out.textContent = ''; say(''); photos = []; photosChanged = false; drawThumbs();
+        who.selectedIndex = idx + 1; resetSelection(); say('');
         comment.focus(); wrapEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
       };
       bar2.append(mailBtn, nextBtn);
       out.append(linkNote, bar, bar2);
-      // 리포트를 만들 때 바로 기록 서버에 저장하고 학부모 링크를 받아 둔다(같은 학생·달은 덮어쓴다)
-      saveReport(false).then(function (r) { link = r.link || ''; linkNote.textContent = link ? '학부모 링크 준비됨 · 안내글에 함께 들어가요' : '학부모 링크 없이 그림만 보내요'; },
-        function (err) { linkNote.textContent = '학부모 링크 없이 그림만 보내요 — ' + err.message; });
       if (!info.data.done.length && !info.data.progress.length) say('이 달에는 기록이 없어요. 선생님 한마디 위주로 보내 주세요.');
     }
   }
 
-  g.CHReport = { mount: mount, collect: collect, draw: draw };
+  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym };
 })(window);
