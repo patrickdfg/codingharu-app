@@ -14,7 +14,7 @@
   function diagnose(data, profile) {
     var d=CHReport.collect(data,data.student,data.month),lines=[];
     if(d.studyDays!==null)lines.push('공부한 날: '+d.studyDays+'일이 기록되어 있습니다.');
-    lines.push('학습 상태: '+(d.done.length ? '이번 달 '+d.done.length+'개 수업을 완료했습니다.' : '이번 달 저장된 기록에는 완료한 수업이 없습니다. 진행 중인 활동을 중심으로 확인합니다.'));
+    lines.push('학습 상태: '+(d.done.length ? '이번 달 완료로 표시된 학습 항목은 '+d.done.length+'개입니다.' : '이번 달 저장된 기록에는 완료 표시가 없습니다. 진행 중인 활동을 중심으로 확인합니다.'));
     if(d.progress.length){var p=d.progress[0];lines.push('현재 진도: '+p.title+(p.needsReview?'은 세부 완료 기록 확인이 필요합니다.':p.total?' · '+p.done+'/'+p.total+(p.unit||'항목')+' 진행 중입니다.':'을 진행 중입니다.'));}
     if(d.typing.length)lines.push('타자 기록: '+d.typing.map(function(t){return (t.lang==='ko'?'한글':'영어')+' '+t.speed+'타/분, 정확도 '+t.accuracy+'%';}).join(' · ')+'.');
     var low=/^초\s*[123]/.test(profile.grade||'');
@@ -43,21 +43,23 @@
     var box=el('div',null,'mr-report-editor no-print'),status=el('p','저장된 리포트와 학생 정보를 확인하는 중…','ad-note'),fields={};
     box.appendChild(el('h4','월간 리포트 사진·학습 진단'));
     [['grade','학년',20],['goal','학습 목표',120],['observation','수업 관찰',400],['extraDays','앱 기록이 빠진 공부 날짜',2400]].forEach(function(f){var l=el('label',f[1]),input=el(f[0]==='observation'?'textarea':'input');input.maxLength=f[2];input.setAttribute('aria-label',student.name+' '+f[1]);if(f[0]==='extraDays')input.placeholder='예: 2026-11-24, 2026-11-30 (앱을 연 날은 자동 기록)';l.appendChild(input);fields[f[0]]=input;box.appendChild(l);});
-    var diagnosis=el('textarea');diagnosis.maxLength=1200;diagnosis.rows=6;diagnosis.setAttribute('aria-label',student.name+' 학습 진단');box.append(button('학습 진단 초안 만들기',function(){ready.then(function(){diagnosis.value=diagnose(data,profile());}).catch(showError);}),el('p','실제 기록을 정리한 초안입니다. 선생님이 검토·수정한 내용이 리포트에 들어가요.','ad-note'),diagnosis);
+    var diagnosis=el('textarea');diagnosis.maxLength=1200;diagnosis.rows=6;diagnosis.setAttribute('aria-label',student.name+' 학습 진단');box.append(button('학습 진단 초안 만들기',function(){ready.then(function(){diagnosis.value=diagnose(data,profile());saveDraft();}).catch(showError);}),el('p','실제 기록을 정리한 초안입니다. 선생님이 검토·수정한 내용이 리포트에 들어가요.','ad-note'),diagnosis);
     var pickLabel=el('label','수업 사진 (8장까지)'),pick=el('input'),thumbs=el('div',null,'report-thumbs');pick.type='file';pick.accept='image/*';pick.multiple=true;pick.setAttribute('aria-label',student.name+' 수업 사진');pickLabel.appendChild(pick);box.append(pickLabel,thumbs,status);page.appendChild(box);
-    var data=null,urls=[],changed=false,photoTask=Promise.resolve(),busy=false;
+    var data=null,urls=[],changed=false,photoTask=Promise.resolve(),busy=false,draftKey='codemaru-report-draft-'+month+'-'+student.id,draftBase='';
+    function saveDraft(){try{localStorage.setItem(draftKey,JSON.stringify({base:draftBase,value:diagnosis.value}));}catch(e){}}
+    diagnosis.addEventListener('input',saveDraft);
     function showError(e){status.textContent=e.message||'불러오지 못했어요.';}
     function profile(){return {id:student.id,grade:fields.grade.value.trim(),goal:fields.goal.value.trim(),observation:fields.observation.value.trim(),extraDays:fields.extraDays.value.split(/[,\s]+/).filter(Boolean)};}
     function renderPhotos(){thumbs.replaceChildren();urls.forEach(function(src,i){var figure=el('figure'),image=el('img');image.src=src;image.alt=student.name+' 수업 사진 '+(i+1);figure.append(image,button('✕',function(){if(busy)return;urls.splice(i,1);changed=true;renderPhotos();}));thumbs.appendChild(figure);});}
-    var ready=queued(async function(){data=initialData||await api('reportDraft',{studentId:student.id,month:month});if(!data.student||data.student.id!==student.id||data.month!==month)throw Error('학생·달이 다른 기록을 받았어요.');var r=data.report||{},p=data.profile||{};Object.keys(fields).forEach(function(k){fields[k].value=k==='extraDays'?(p.extraDays||[]).join(', '):p[k]||'';});diagnosis.value=r.diagnosis||'';notes.restore(r);urls=(r.photos||[]).slice();renderPhotos();status.textContent='사진·의견·진단은 아래 일괄 저장 버튼을 누르면 월간 리포트에 저장됩니다.';return data;});ready.catch(showError);
+    var ready=queued(async function(){data=initialData||await api('reportDraft',{studentId:student.id,month:month});if(!data.student||data.student.id!==student.id||data.month!==month)throw Error('학생·달이 다른 기록을 받았어요.');var r=data.report||{},p=data.profile||{};Object.keys(fields).forEach(function(k){fields[k].value=k==='extraDays'?(p.extraDays||[]).join(', '):p[k]||'';});draftBase=r.diagnosis||'';diagnosis.value=draftBase;try{var local=JSON.parse(localStorage.getItem(draftKey)||'null');if(local&&local.base===draftBase)diagnosis.value=local.value;}catch(e){}notes.restore(r);urls=(r.photos||[]).slice();renderPhotos();status.textContent='사진·의견·진단은 아래 일괄 저장 버튼을 누르면 월간 리포트에 저장됩니다.';return data;});ready.catch(showError);
     pick.onchange=function(){var files=Array.from(pick.files||[]);pick.value='';photoTask=photoTask.catch(function(){}).then(async function(){await ready;if(urls.length+files.length>8)throw Error('사진은 학생마다 8장까지 골라 주세요.');pick.disabled=true;var selected=await Promise.all(files.map(photo));urls=urls.concat(selected);changed=true;renderPhotos();status.textContent='사진 '+urls.length+'장 준비됨';}).catch(function(e){showError(e);throw e;}).finally(function(){pick.disabled=busy;});photoTask.catch(function(){});};
     return {
       student:student,month:month,ready:ready,
       lock:function(value){busy=value;box.querySelectorAll('input,textarea,button').forEach(function(n){n.disabled=value;});notes.lock(value);},
       profile:profile,
       snapshot:async function(){await ready;await photoTask;var n=notes.read();if(n.comment.length>400||n.plan.length>120)throw Error(student.name+': 의견은 400자, 계획은 120자까지 써 주세요.');var p=profile();return {student:student,month:month,comment:n.comment,plan:n.plan,diagnosis:diagnosis.value.trim()||diagnose(data,p),profile:p,photos:changed?urls.slice():null};},
-      commit:function(){changed=false;},
-      diagnose:async function(){await ready;if(!diagnosis.value.trim())diagnosis.value=diagnose(data,profile());}
+      commit:function(){changed=false;try{localStorage.removeItem(draftKey);}catch(e){}},
+      diagnose:async function(){await ready;if(!diagnosis.value.trim()){diagnosis.value=diagnose(data,profile());saveDraft();}}
     };
   }
   function safeName(text){return String(text).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,70);}
