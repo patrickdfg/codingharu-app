@@ -114,9 +114,10 @@ assert.equal(run(`reportTyping_('1','2026-12')`)[0].speed,220);assert.equal(run(
 assert.throws(()=>run(`ACTIONS_.reportDraft({auth:'student',studentId:'1',month:'2026-11'})`),/권한/);
 assert.throws(()=>run(`ACTIONS_.reportProfilesSave({auth:'student',profiles:[]})`),/권한/);
 const beforeDraft={reports:tabs.reports.length,emails:sent.length};
-run(`ACTIONS_.reportProfilesSave({auth:'teacher',profiles:[{id:'1',grade:'초6',goal:'조건문 설명',observation:'교사만 보는 관찰'}]})`);
+run(`ACTIONS_.reportProfilesSave({auth:'teacher',profiles:[{id:'1',grade:'초6',goal:'조건문 설명',observation:'교사만 보는 관찰',extraDays:['2026-11-24']}]})`);
 const teacherDraft=run(`ACTIONS_.reportDraft({auth:'teacher',studentId:'1',month:'2026-11'})`);
 assert.equal(teacherDraft.profile.grade,'초6');assert.equal(tabs.reports.length,beforeDraft.reports);assert.equal(sent.length,beforeDraft.emails);
+assert(teacherDraft.studyDays.includes('2026-11-24'));assert.throws(()=>run(`ACTIONS_.reportProfilesSave({auth:'teacher',profiles:[{id:'1',extraDays:['2099-01-01']}]})`),/공부 날짜/);
 run(`ACTIONS_.reportSave({auth:'teacher',studentId:'1',month:'2026-11',comment:'검토된 의견',diagnosis:'검토된 학습 진단'})`);
 let diagnosisReport=run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`);
 assert.equal(diagnosisReport.report.diagnosis,'검토된 학습 진단');assert(!JSON.stringify(diagnosisReport).includes('교사만 보는 관찰'));

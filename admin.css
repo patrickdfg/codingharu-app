@@ -21,6 +21,7 @@ button, input, select, textarea { font: inherit; }
 .ad-nav a.on { background: var(--blue); color: #fff; }
 .ad-nav b { margin-left: auto; min-width: 22px; padding: 0 6px; border-radius: 999px; background: #eb7044; color: #fff; font-size: 12px; text-align: center; }
 .ad-main h1 { margin: 0 0 4px; font-size: 26px; }
+.ad-main{min-width:0}
 .ad-main h2 { margin: 26px 0 10px; font-size: 18px; }
 .ad-note { color: var(--mute); margin: 4px 0 14px; }
 .ad-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
@@ -95,12 +96,13 @@ table.ad-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .mr-pf { margin: 10px 0 0; padding: 6px 10px; border: 1px dashed #b9c4d8; border-radius: 8px; font-size: 12px; }
 .mr-foot { margin-top: 8px; text-align: right; color: var(--mute); font-size: 11px; }
 @media (max-width: 860px) {
-  .ad-wrap { grid-template-columns: 1fr; padding-top: 12px; }
+  .ad-wrap { grid-template-columns: minmax(0,1fr); padding-top: 12px; }
   .ad-nav { position: static; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
   .ad-nav a { white-space: nowrap; padding: 8px 12px; border: 1px solid var(--line); background: #fff; }
   .ad-rate { grid-template-columns: minmax(0, 1fr) 90px; } .ad-rate .def { grid-column: 1 / -1; }
   .mr-sum { grid-template-columns: repeat(2, 1fr); }
 }
+@media screen and (max-width:600px){.mr-sheet{padding:18px 14px}.mr-head{flex-wrap:wrap}.mr-report-editor{padding:12px}}
 @media print {
   body { background: #fff; } .ad-top, .ad-nav, .no-print, .ad-toast { display: none !important; }
   .ad-wrap { display: block; padding: 0; max-width: none; } .ad-main > :not(.mr-print) { display: none !important; }

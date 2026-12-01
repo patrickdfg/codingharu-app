@@ -43,7 +43,9 @@ assert.throws(() => run(`ACTIONS_.studentDelete({auth:'teacher',id:'1',confirmNa
 assert.throws(() => run(`ACTIONS_.studentDelete({auth:'teacher',id:'1'})`), /확인용 이름/);
 assert.throws(() => run(`ACTIONS_.studentDelete({auth:'teacher',id:'9',confirmName:'가나'})`), /없는 학생/);
 
+run(`props['report-profile:1']='private-profile';props['report-profile:2']='keep-other-profile'`);
 const out = run(`ACTIONS_.studentDelete({auth:'teacher',id:'1',confirmName:' 가나 '})`).deleted;
+assert.equal(run(`props['report-profile:1']`),'');assert.equal(run(`props['report-profile:2']`),'keep-other-profile');
 assert.equal(out.name, '가나');
 assert.deepEqual(JSON.parse(JSON.stringify(out.removed)), { workbooks: 2, visits: 2, points: 1, reports: 1, parents: 0, gallery: 1, learning: 1 });
 assert.deepEqual(run(`sheets.students.slice(1).map(r => r[0])`), [2, 3]);
