@@ -109,4 +109,20 @@ assert.equal(run(`reportTyping_('1','2026-12')`)[0].speed,220);assert.equal(run(
 // 4) PARENT_SECRET 을 지우면 예전 링크가 막힌다
 delete props.PARENT_SECRET;
 assert.throws(() => run(`ACTIONS_.parentReport({s:'1',t:'${q.get('t')}',m:'2026-11'})`), /링크/);
-console.log('학부모 월간 리포트 서버 시험 통과');
+// Legacy whole-page flags cannot complete a 12-lesson course; later work cannot change November.
+const legacyRobot=[{studentId:'1',workbook:'done:python/robot/',title:'완료 · 파이썬 로봇 코딩 12차시',done:1,total:1,updatedAt:D(2026,11,5).getTime()}];
+ctx.robotFixture=legacyRobot;
+let robot=run(`reportRobotProgress_(robotFixture,'1','2026-11')`)[0];
+assert.equal(robot.needsReview,true);assert.equal(robot.total,12);
+const robotProgress={};for(const v of ['m0','m1','m2','p0','p1','p2'])robotProgress['L1-'+v]=true;
+robotProgress['L2-m0']=true;robotProgress['L13-p0']=true;
+const robotRow=['1','김하루','python-robot-v1','로봇','python/robot/',7,72,D(2026,11,1),D(2026,11,5),'',JSON.stringify({progress:robotProgress})];tabs.workbooks.push(robotRow);
+robot=run(`reportRobotProgress_(robotFixture,'1','2026-11')`)[0];assert.equal(robot.done,1);assert.equal(robot.needsReview,false);
+robotRow[8]=D(2026,12,1);assert.equal(run(`reportRobotProgress_(robotFixture,'1','2026-11')`)[0].needsReview,true);
+tabs.points.push(['1',D(2026,11,5),'python-robot','python-robot:L1',100,'',''],['1',D(2026,12,1),'python-robot','python-robot:L2',100,'','']);
+assert.equal(run(`reportRobotProgress_(robotFixture,'1','2026-11')`)[0].done,1);
+for(let n=1;n<=12;n++)for(const v of ['m0','m1','m2','p0','p1','p2'])robotProgress['L'+n+'-'+v]=true;
+robotRow[10]=JSON.stringify({progress:robotProgress});assert.equal(run(`reportRobotProgress_(robotFixture,'1','2026-12')`)[0].done,12);
+const reportClient={};vm.runInNewContext(fs.readFileSync(__dirname+'/../report.js','utf8'),{window:reportClient});
+const collected=reportClient.CHReport.collect({workbooks:legacyRobot}, {id:'1'},'2026-11');assert.equal(collected.done.length,0);assert.equal(collected.progress[0].needsReview,true);
+console.log('학부모 월간 리포트 서버·차시 완료 검증 통과');

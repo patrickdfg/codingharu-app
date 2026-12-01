@@ -12,9 +12,18 @@
   // 한 학생의 한 달 기록을 모은다
   function collect(d, student, month) {
     var done = [], progress = [], seen = {};
+    var robot = d.workbooks.filter(function (w) { return w.studentId === student.id && w.workbook === 'python-robot-v1' && w.unit === '차시'; })[0];
+    var robotAdded = false;
     d.workbooks.forEach(function (w) {
       if (w.studentId !== student.id || !w.updatedAt || ym(w.updatedAt) !== month) return;
       var wb = String(w.workbook);
+      if (wb === 'python-robot-v1' || /^done:python\/robot\/(?:index\.html)?$/.test(wb)) {
+        if (robotAdded) return; robotAdded = true;
+        var r = robot || w;
+        if (robot && !robot.needsReview && robot.done === 12) done.push({title: '파이썬 로봇 코딩', at: r.updatedAt});
+        else progress.push({title: '파이썬 로봇 코딩', done: robot ? robot.done : 0, total: 12, unit: '차시', needsReview: !robot || robot.needsReview, at: r.updatedAt});
+        return;
+      }
       if (wb.indexOf('done:') === 0) { if (w.done > 0) done.push({ title: cleanTitle(w.title), at: w.updatedAt }); return; }
       if (wb === 'done-index' || /~\d+$/.test(wb)) return;
       var t = cleanTitle(w.title);
@@ -84,7 +93,7 @@
         y += 34;
       }
       section('이번 달 완료한 수업', info.data.done.slice(0, 12).map(function (x) { return x.title; }).concat(info.data.done.length > 12 ? ['그 밖에 ' + (info.data.done.length - 12) + '개'] : []), '이번 달에는 완료로 표시한 수업이 없어요.');
-      section('진행 중인 워크북', info.data.progress.slice(0, 6).map(function (x) { return x.title + (x.total ? '  (' + x.done + ' / ' + x.total + ')' : ''); }), '이번 달에 저장된 워크북 기록이 없어요.');
+      section('진행 중인 워크북', info.data.progress.slice(0, 6).map(function (x) { return x.title + (x.needsReview ? ' · 진행 중 (차시 기록 확인 필요)' : x.unit ? ' · ' + x.done + '/' + x.total + x.unit + ' 진행 중' : x.total ? '  (' + x.done + ' / ' + x.total + ')' : ''); }), '이번 달에 저장된 워크북 기록이 없어요.');
       var typing = (info.data.typing || []).filter(function (r) { return (r.lang === 'ko' || r.lang === 'en') && Number.isFinite(r.speed) && r.speed > 0 && r.speed < 2000 && r.accuracy >= 0 && r.accuracy <= 100; });
       if (typing.length) section('타자 연습', typing.map(function (r) { return (r.lang === 'ko' ? '한글' : '영어') + (r.best ? ' 최고 ' : ' 최근 ') + r.speed + '타/분 · 정확도 ' + r.accuracy + '%'; }), '');
       if (info.plan) section('다음 달 계획', [info.plan], '');

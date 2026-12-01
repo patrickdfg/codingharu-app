@@ -1133,7 +1133,7 @@ function reportStats_(student, month) {
   // 누적 포인트는 그 달 말까지의 합(지난 달 리포트에 오늘 누적이 나오지 않게)
   const p = month.split('-'), end = new Date(Number(p[0]), Number(p[1]), 1).getTime();
   const points = mine.filter(r => !(r[1] instanceof Date) || r[1].getTime() < end).reduce((s, r) => s + (Number(r[4]) || 0), 0);
-  return { workbooks: workbooks, pointHistory: pointHistory, points: points, typing: reportTyping_(id, month) };
+  return { workbooks: reportRobotProgress_(workbooks, id, month), pointHistory: pointHistory, points: points, typing: reportTyping_(id, month) };
 }
 function reportTyping_(id, month) {
   const data = typingAll_(rows_('workbooks').filter(r => String(r[0]) === id))[id];
@@ -1160,6 +1160,33 @@ function reportSnapText_(st) {
   return t;
 }
 function thisMonth_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM'); }
+// 옛 페이지 전체 완료 표시는 차시 완료 증명이 아니다. 월말 이전의 실제 통과/지급 기록만 사용한다.
+function reportRobotProgress_(workbooks, id, month) {
+  const isRobot = w => w.workbook === 'python-robot-v1' || /^done:python\/robot\/(?:index\.html)?$/.test(w.workbook);
+  const related = workbooks.filter(isRobot);
+  if (!related.length) return workbooks;
+  const completed = {}, saved = related.find(w => w.unit === '차시' && Array.isArray(w.completedUnits));
+  if (saved) saved.completedUnits.forEach(n => { if (Number.isInteger(n) && n >= 1 && n <= 12) completed[n] = true; });
+  let known = !!(saved && !saved.needsReview);
+  const row = rows_('workbooks').find(r => String(r[0]) === id && String(r[2]) === 'python-robot-v1');
+  if (row && row[8] instanceof Date && ymOf_(row[8]) <= month) {
+    try {
+      const state = JSON.parse(row[10] || '{}'), p = state.progress;
+      if (p && typeof p === 'object') {
+        known = true;
+        for (let n = 1; n <= 12; n++) if (['m0','m1','m2','p0','p1','p2'].every(v => p['L'+n+'-'+v] === true)) completed[n] = true;
+      }
+    } catch (e) {}
+  }
+  rows_('points').forEach(r => {
+    if (String(r[0]) !== id || r[2] !== 'python-robot' || !(r[1] instanceof Date) || ymOf_(r[1]) > month) return;
+    const m = /^python-robot:L([1-9]|1[0-2])$/.exec(String(r[3]));
+    if (m) { completed[Number(m[1])] = true; known = true; }
+  });
+  const units = Object.keys(completed).map(Number).sort((a,b) => a-b);
+  const at = Math.max.apply(null, related.map(w => Number(w.updatedAt) || 0));
+  return workbooks.filter(w => !isRobot(w)).concat([{studentId: id, workbook: 'python-robot-v1', title: '파이썬 로봇 코딩', done: units.length, total: 12, unit: '차시', completedUnits: units, needsReview: !known, updatedAt: at}]);
+}
 // 한 학생의 한 달 리포트 재료. 워크북 기록 내용(JSON)·PIN 은 보내지 않는다
 // 지난 달은 리포트를 저장할 때 남긴 기록(보낸 날의 모습)을 그대로 쓰고, 이번 달이나 기록이 없는 달만 지금 기록으로 계산한다
 function reportData_(student, month) {
@@ -1167,7 +1194,7 @@ function reportData_(student, month) {
   const rep = rows_('reports').filter(r => String(r[0]) === id && String(r[1]) === month).pop();
   const snap = month < thisMonth_() ? reportSnap_(rep) : null;
   const st = snap || reportStats_(student, month);
-  const workbooks = st.workbooks, pointHistory = st.pointHistory, points = st.points;
+  const workbooks = reportRobotProgress_(st.workbooks, id, month), pointHistory = st.pointHistory, points = st.points;
   const photos = rep ? reportPhotoIds_(rep).map(fid => { try { return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()); } catch (e) { return ''; } }).filter(Boolean) : [];
   return {
     student: { id: id, name: String(student[1]), group: String(student[3] || ''), points: points },
