@@ -81,7 +81,15 @@ assert.deepEqual(p.lessons.map(x => x.title), ['완료 · 엔트리 1']);
 assert.deepEqual(p.progress.map(x => [x.done, x.total]), [[12, 40], [2, 9]]);   // 타자연습도 진행 중 과정
 assert.deepEqual(p.works.map(x => x.title), ['나만 보기', '우주 게임']);
 assert.equal(p.works[0].file.ext, 'html'); assert.equal(p.works[0].url, '');
-assert.deepEqual(p.days, ['2026-11-03', '2026-11-10']);
+assert.deepEqual(p.days, ['2026-11-01','2026-11-03','2026-11-04','2026-11-05','2026-11-06','2026-11-10']);
+// Reconstruct only dated activity, deduplicate sources, exclude manual awards/teacher checks and future/bad dates.
+run(`sheets.visits.push(['2026-02-30','1'],['2099-01-01','1'],['2026-11-09','2']);
+sheets.points.push(['1',new Date('2026-11-11T15:30:00Z'),'typing','x',20,'','자동'],['1',new Date('2026-11-13T01:00:00Z'),'manual','x',100,'','teacher']);
+sheets.workbooks.push(['1','이하루','exercise','수업','a/',1,10,new Date('2026-11-14T01:00:00Z'),new Date('2026-11-15T01:00:00Z')],['1','이하루','done:teacher/','완료','x',1,1,'',new Date('2026-11-16T01:00:00Z')]);`);
+const studyDays=run(`pfStudyDays_('1')`);
+assert(studyDays.includes('2026-11-12'));assert(studyDays.includes('2026-11-14'));assert(studyDays.includes('2026-11-15'));
+for(const day of ['2026-02-30','2099-01-01','2026-11-09','2026-11-13','2026-11-16'])assert(!studyDays.includes(day));
+assert.equal(studyDays.filter(x=>x==='2026-11-03').length,1);
 // 타자: 최고 타수와 최근 연습(날짜순, 이상한 값은 버림)
 assert.deepEqual(JSON.parse(JSON.stringify(p.typing.top)), {'자리-ko':210});
 assert.deepEqual(p.typing.runs.map(r => r.s), [150, 180]);

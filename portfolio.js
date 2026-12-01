@@ -115,7 +115,7 @@
 
     var hero = el('section', null, 'pf-hero');
     hero.append(el('p', 'codemaru.kr/' + slug, 'pf-slug'), el('h1', d.student.name + '의 코딩 포트폴리오'),
-      el('p', '코드마루와 함께한 지 ' + together.toLocaleString() + '일 · 학원에서 공부한 날 ' + days.length + '일', 'pf-note'));
+      el('p', '코드마루와 함께한 지 ' + together.toLocaleString() + '일 · 코드마루에서 공부한 날 ' + days.length + '일', 'pf-note'));
     main.appendChild(hero);
 
     var bestTyping = 0;
@@ -223,7 +223,7 @@
     }
     ['일', '', '화', '', '목', '', '토'].forEach(function (n, i) { if (!n) return; var tx = document.createElementNS(ns, 'text'); tx.setAttribute('x', 0); tx.setAttribute('y', 16 + i * (cell + gap) + 11); tx.textContent = n; svg.appendChild(tx); });
     svg.setAttribute('aria-label', '최근 20주 동안 공부한 날 ' + count + '일');
-    wrap.append(svg, el('p', '최근 20주 동안 ' + count + '일 공부했어요. 파란 칸이 학원에서 공부한 날이에요.', 'pf-note small'));
+    wrap.append(svg, el('p', '최근 20주 동안 ' + count + '일 공부했어요. 파란 칸이 코드마루에서 공부한 날이에요.', 'pf-note small'));
     return wrap;
   }
 

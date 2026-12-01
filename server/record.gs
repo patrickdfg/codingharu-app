@@ -641,8 +641,7 @@ const ACTIONS_ = {
       const done = Number(w[5]) || 0, total = Number(w[6]) || 0;
       if (total > 0) progress.push({ title: String(w[3]), done: done, total: total, at: ms(w[8]) });
     });
-    const days = {};
-    rows_('visits').forEach(v => { if (String(v[1]) === id && v[0] !== '') days[dayOf(v[0])] = 1; });
+    const studyDays = pfStudyDays_(id);
     const works = rows_('gallery').filter(g => g[0] !== '' && String(g[1]) === id && String(g[9] || '') !== '숨김').map(g => {
       const it = galleryItem_(g);
       return { id: it.id, title: it.title, url: /^https:\/\//i.test(it.url) ? it.url : '', kind: it.kind, desc: it.desc,
@@ -650,7 +649,7 @@ const ACTIONS_ = {
     });
     lessons.sort((a, b) => b.at - a.at); progress.sort((a, b) => b.at - a.at); works.sort((a, b) => b.at - a.at);
     const typing = typingAll_(rows_('workbooks').filter(w => String(w[0]) === id))[id] || null;
-    return { student: { name: String(r[1]), slug: String(r[6] || '') }, points: pointsTotal_(id), lessons: lessons, progress: progress, works: works, days: Object.keys(days).sort(), typing: typing };
+    return { student: { name: String(r[1]), slug: String(r[6] || '') }, points: pointsTotal_(id), lessons: lessons, progress: progress, works: works, days: studyDays, typing: typing };
   },
   // 포트폴리오의 작품 파일 받기(그 학생 본인 작품, 숨김 제외)
   portfolioFile(req) {
@@ -861,6 +860,24 @@ function pfEnsureSlugs_() {
   });
 }
 // 포트폴리오 주소 + 학생 번호 확인. 틀리면 주소마다 한 시간 5번 · 하루 15번에서 막는다.
+function pfStudyDays_(id) {
+  const days = {}, today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  function add(value) {
+    const day = value instanceof Date ? Utilities.formatDate(value, 'Asia/Seoul', 'yyyy-MM-dd') : String(value || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today) return;
+    const date = new Date(day + 'T00:00:00Z');
+    if (isNaN(date.getTime()) || date.toISOString().slice(0,10) !== day) return;
+    days[day] = true;
+  }
+  rows_('visits').forEach(r => { if (String(r[1]) === id) { add(r[0]); add(r[5]); add(r[6]); } });
+  const workbooks = rows_('workbooks').filter(r => String(r[0]) === id);
+  workbooks.forEach(r => { if (String(r[2]) !== 'done-index' && !/^done:/.test(String(r[2]))) { add(r[7]); add(r[8]); } });
+  const typing = typingAll_(workbooks)[id];
+  if (typing) typing.runs.forEach(r => add(r.d));
+  rows_('points').forEach(r => { if (String(r[0]) === id && r[6] === '자동') add(r[1]); });
+  rows_('gallery').forEach(r => { if (String(r[1]) === id) add(r[11]); });
+  return Object.keys(days).sort();
+}
 function pfStudent_(req) {
   const slug = String(req.slug || '').trim().toLowerCase(), pin = String(req.pin || '').trim();
   if (!/^[a-z]{1,6}\d{0,3}$/.test(slug)) throw new Error('없는 포트폴리오 주소예요.');

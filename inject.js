@@ -281,6 +281,21 @@
     }
     if (!stu || !sess || sess.role !== 'student') return;
 
+    // 수업을 연 날을 기록한다. 자정을 넘겨 같은 쪽에서 계속 공부해도 한국 날짜별로 남긴다.
+    var studyVisitDay = '', studyVisitPending = false;
+    function recordStudyVisit() {
+      if (!/\/v\//.test(location.pathname) || document.visibilityState === 'hidden') return;
+      var day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      if (studyVisitDay === day || studyVisitPending) return;
+      studyVisitPending = true;
+      CHRecord.api('visit', {studentId: stu.id, page: page, title: document.title}).then(function () { studyVisitDay = day; }, function () {}).then(function () { studyVisitPending = false; });
+    }
+    recordStudyVisit();
+    document.addEventListener('visibilitychange', recordStudyVisit);
+    document.addEventListener('pointerdown', recordStudyVisit, {passive:true});
+    document.addEventListener('keydown', recordStudyVisit, {passive:true});
+    document.addEventListener('codingharu:save', recordStudyVisit);
+
     function fail(err) {
       if (err && err.unpaired) { CHRecord.forgetDevice(); status('기기 등록이 풀렸어요'); return; }
       if (err && /로그인이 풀렸/.test(err.message || '')) { status('로그인이 풀렸어요. 다시 로그인해 주세요.'); return; }
