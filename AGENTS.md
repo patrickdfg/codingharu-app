@@ -447,3 +447,5 @@ curl -s https://patrickdfg.github.io/codingharu-app/version.json
 - 2026-12-01 Codex 공개검증완료: 80b6b340의공개admin.html에서monthly-reports batch4/admin batch5 확인,실제관리자새로고침후학년·맞춤진단복원확인. 학생별개별조회18명정상,임시진단18건현재관리자기기에보관됨. 실제학생월간리포트일괄발행/이메일발송은하지않았으며ZIP생성은모의서버로검증. 교사계정만료는기존Google로그인UI로갱신(권한확대없음). 실제18명일괄조회는AppsScript응답시간만큼순차소요,45초읽기실패시재시도가능.
 
 - 2026-12-01 Codex: 월말기록표 학생별사진과학부모리포트사진입력에공유CHReport.bindPhotoDrop 추가. 파일드롭영역안내/호버표시/기본브라우저파일열기방지,기존선택·JPEG축소·미리보기·8장제한경로재사용,일괄저장중드롭제외. tools/test-monthly-batch.cjs에서초과드롭후정상복구/학생격리/ZIP사진반영,tools/test-report-months.cjs에서9장드롭8장제한/삭제/7장JPEG저장검사통과. 서버변경없음,실제학생사진테스트저장없음. 공개배포확인은후속상태참고.
+
+- 2026-12-01 Codex 사진드롭공개배포확인: admin.html drop1캐시버전과공개report.js bindPhotoDrop/월말편집기연결확인. 사진드롭/8장제한/삭제/학생별ZIP반영검사통과. 기존실학생작성중화면은새로고침하지않음.
