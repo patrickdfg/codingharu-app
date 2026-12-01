@@ -15,7 +15,7 @@
     var d=CHReport.collect(data,data.student,data.month),lines=[];
     if(d.studyDays!==null)lines.push('공부한 날: '+d.studyDays+'일이 기록되어 있습니다.');
     lines.push('학습 상태: '+(d.done.length ? '이번 달 '+d.done.length+'개 수업을 완료했습니다.' : '이번 달 저장된 기록에는 완료한 수업이 없습니다. 진행 중인 활동을 중심으로 확인합니다.'));
-    if(d.progress.length){var p=d.progress[0];lines.push('현재 진도: '+p.title+(p.needsReview?'은 차시별 완료 확인이 필요합니다.':p.total?' '+p.done+'/'+p.total+(p.unit||'항목')+'을 진행했습니다.':'을 진행 중입니다.'));}
+    if(d.progress.length){var p=d.progress[0];lines.push('현재 진도: '+p.title+(p.needsReview?'은 세부 완료 기록 확인이 필요합니다.':p.total?' · '+p.done+'/'+p.total+(p.unit||'항목')+' 진행 중입니다.':'을 진행 중입니다.'));}
     if(d.typing.length)lines.push('타자 기록: '+d.typing.map(function(t){return (t.lang==='ko'?'한글':'영어')+' '+t.speed+'타/분, 정확도 '+t.accuracy+'%';}).join(' · ')+'.');
     var low=/^초\s*[123]/.test(profile.grade||'');
     lines.push('다음 학습: '+(low?'짧은 활동을 한 가지씩 끝내고, 사용한 순서와 조건을 말로 설명해 보는 연습을 권합니다.':'현재 활동을 끝낸 뒤 풀이 이유를 설명하고, 조건을 바꾼 응용 문제로 이해를 확인하는 것을 권합니다.'));
