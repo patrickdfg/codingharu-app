@@ -8,6 +8,14 @@
   function ym(ms) { var d = new Date(Number(ms) + 9 * 3600000); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); }
   function monthLabel(v) { var p = v.split('-'); return p[0] + '년 ' + Number(p[1]) + '월'; }
   function cleanTitle(t) { return String(t || '').replace(/\s*[·|]\s*코드마루\s*$/, '').trim() || '이름 없는 수업'; }
+  function bindPhotoDrop(target, addFiles, enabled) {
+    target.classList.add('report-drop');
+    target.appendChild(el('span', '사진을 여기로 끌어 놓거나 파일을 선택하세요.', 'report-drop-help'));
+    function files(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+    ['dragenter','dragover'].forEach(function (type) { target.addEventListener(type, function (e) { if (!files(e)) return; e.preventDefault(); e.stopPropagation(); var ok=!enabled||enabled(); e.dataTransfer.dropEffect=ok?'copy':'none'; target.classList.toggle('drag-over',ok); }); });
+    target.addEventListener('dragleave',function(e){if(!e.relatedTarget||!target.contains(e.relatedTarget))target.classList.remove('drag-over');});
+    target.addEventListener('drop',function(e){if(!files(e))return;e.preventDefault();e.stopPropagation();target.classList.remove('drag-over');if(!enabled||enabled())addFiles(Array.prototype.slice.call(e.dataTransfer.files||[]));});
+  }
 
   // 한 학생의 한 달 기록을 모은다
   function collect(d, student, month) {
@@ -182,13 +190,16 @@
       });
       pick.disabled = photos.length >= MAXP;
     }
-    pick.onchange = function () {
+    function addPhotos(selected) {
+      var files = Array.prototype.slice.call(selected || []).filter(function (f) { return /^image\//.test(f.type); });
+      if (!files.length) { say('사진 파일을 골라 주세요.'); return; }
       var version = ++photoVersion; invalidate(); make.disabled = true; pick.disabled = true;
-      var files = Array.prototype.slice.call(pick.files || []).filter(function (f) { return /^image\//.test(f.type); });
       if (photos.length + files.length > MAXP) say('사진은 ' + MAXP + '장까지예요. 앞의 ' + (MAXP - photos.length) + '장만 넣었어요.');
       files = files.slice(0, MAXP - photos.length); pick.value = '';
       Promise.all(files.map(shrink)).then(function (list) { if (version !== photoVersion) return; list.forEach(function (p) { if (p) photos.push(p); }); photosChanged = true; make.disabled = false; invalidate(); drawThumbs(); });
-    };
+    }
+    pick.onchange = function () { addPhotos(pick.files); };
+    bindPhotoDrop(pickLabel,addPhotos,function(){return !pick.disabled;});
     function resetSelection() { photoVersion++; photos = []; photosChanged = false; make.disabled = false; comment.value = ''; refresh.checked = false; drawThumbs(); invalidate(); }
     who.onchange = resetSelection;
     var refresh = el('input'), refreshLab = el('label', null, 'report-refresh'); refresh.type = 'checkbox';
@@ -290,5 +301,5 @@
     }
   }
 
-  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym };
+  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym, bindPhotoDrop:bindPhotoDrop };
 })(window);
