@@ -21,13 +21,15 @@
     return cfgPromise;
   }
 
-  async function api(action, body) {
+  async function api(action, body, options) {
     var c = await config();
     if (!c.on) throw new Error('수업 기록이 아직 설정되지 않았어요.');
     var dev = get(K_TOKEN);
     var ss = sget(K_SESSION);
     var payload = Object.assign({ action: action, token: dev && dev.token, sid: ss && ss.sid }, body || {});
-    var r = await fetch(c.apiUrl, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
+    var controller=options&&options.timeoutMs?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},options.timeoutMs):null;
+    try {
+    var r = await fetch(c.apiUrl, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal:controller?controller.signal:undefined });
     if (!r.ok) throw new Error('기록 서버에 연결하지 못했어요 (' + r.status + ').');
     var out = await r.json();
     if (!out.ok) {
@@ -36,6 +38,8 @@
       throw e;
     }
     return out;
+    } catch(err) { if(controller&&controller.signal.aborted)throw new Error('기록 서버 응답이 늦어요. 잠시 뒤 다시 시도해 주세요.');throw err; }
+    finally { if(timer)clearTimeout(timer); }
   }
 
   // 각 학생의 미전송 지급 요청을 기기에 보관하고, 서버에서 활동별 중복을 제거한다.

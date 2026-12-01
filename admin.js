@@ -59,7 +59,7 @@
     wrap.appendChild(t); return wrap;
   }
   function pill(s) { var st = s.pending ? '대기' : (s.status === '휴원' ? '휴원' : '승인'); return el('span', st, 'ad-pill' + (st === '휴원' ? ' rest' : st === '대기' ? ' wait' : '')); }
-  function api(action, body) { return CHRecord.api(action, Object.assign({ auth: CHRecord.auth() }, body || {})); }
+  function api(action, body, options) { return CHRecord.api(action, Object.assign({ auth: CHRecord.auth() }, body || {}),options); }
   function students(all) { return (D ? D.students : []).filter(function (s) { return all || !s.pending; }); }
   function groupsOf() { var g = {}; students().forEach(function (s) { if (s.group) g[s.group] = 1; }); return Object.keys(g).sort(); }
   function byId(id) { return (D.students.filter(function (s) { return s.id === id; })[0]) || { name: id }; }
@@ -484,10 +484,10 @@
       out.textContent = '';
       try{
         var selected=ids.map(byId).sort(function(a,b){return(a.group||'').localeCompare(b.group||'')||a.name.localeCompare(b.name);});
-        for(var n=0;n<selected.length;n+=3){
-          var group=selected.slice(n,n+3);batchStatus.textContent=Math.min(n+3,selected.length)+'/'+selected.length+'명 월간 기록 확인 중…';
-          var drafts=await Promise.all(group.map(function(student){return api('reportDraft',{studentId:student.id,month:selectedMonth});}));
-          group.forEach(function(student,i){var page=sheet(student,selectedMonth,stats[student.id]||null,drafts[i]);out.appendChild(page);editors.push(page.monthlyReportEditor);});
+        for(var n=0;n<selected.length;n++){
+          var student=selected[n];batchStatus.textContent=(n+1)+'/'+selected.length+' · '+student.name+' 월간 기록 확인 중…';
+          var draft=await api('reportDraft',{studentId:student.id,month:selectedMonth},{timeoutMs:45000});
+          var page=sheet(student,selectedMonth,stats[student.id]||null,draft);out.appendChild(page);editors.push(page.monthlyReportEditor);
         }
         await Promise.all(editors.map(function(e){return e.ready;}));
         print.hidden=download.hidden=diagnoseAll.hidden=saveProfiles.hidden=false;download.disabled=false;
