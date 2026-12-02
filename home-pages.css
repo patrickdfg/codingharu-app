@@ -104,3 +104,15 @@ html[data-page="home"] .home-main section[data-page]:not([data-page="home"]),htm
 }
 
 @media(max-width:600px){.home-main #courses .course-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.home-main #courses .promo-course{padding:18px 14px 0}.home-main #courses .promo-course .course-fit{font-size:10px;line-height:1.7;min-height:34px}.home-main #courses .promo-course h3{font-size:18px;line-height:1.5;min-height:54px;word-break:keep-all;margin:10px 0}.home-main #courses .promo-course>p:not(.course-example),.home-main #courses .promo-course .course-tags{display:none}.home-main #courses .promo-course .course-example{font-size:12px;line-height:1.8;margin:0 0 14px}.home-main #courses .promo-course .course-open{font-size:11px;padding:13px 0;gap:5px}.home-main #courses .promo-course .course-open span{font-size:16px}}
+
+/* 작품은 PC 4열, 페이지당 20개. 긴 소개는 카드 높이를 늘리지 않는다. */
+.public-gallery-grid{gap:12px}
+.gallery-card{border-radius:14px}
+.gallery-cover{aspect-ratio:2.4/1}
+.gallery-symbol{font-size:34px}
+.gallery-body{padding:12px;gap:6px}
+.home-main .gallery-body h3{font-size:15px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.home-main .gallery-description{font-size:12px;line-height:1.5;margin:0;-webkit-line-clamp:2}
+.gallery-body .gallery-open{padding:8px 10px;font-size:12px}
+.home-main .gallery-file-status{font-size:11px;line-height:1.4}
+@media(max-width:600px){.public-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gallery-body{padding:10px}.gallery-cover-label{right:8px;top:8px;font-size:10px}}

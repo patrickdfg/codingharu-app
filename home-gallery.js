@@ -4,7 +4,9 @@
   const box = document.getElementById('publicGalleryList'), status = document.getElementById('publicGalleryStatus');
   if (!box) return;
   const el = (tag, text) => { const node = document.createElement(tag); if (text) node.textContent = text; return node; };
-  const kinds = { entry: '엔트리', scratch: '스크래치', web: '웹 작품', html: 'HTML 작품', zip: '압축 파일', parkour: '파쿠르 맵' };
+  const kinds = { entry: '엔트리', scratch: '스크래치', web: '웹 작품', html: 'HTML 작품', zip: '압축 파일', app: '앱', parkour: '파쿠르 맵' };
+  const pageSize = 20;
+  const program = { id: 'pc-epicpen', kind: 'desktop', title: '에픽펜' };
   let apiUrl, thumbnails = {};
   async function api(action, body = {}) {
     const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, ...body }) });
@@ -14,10 +16,11 @@
     return data;
   }
   function card(item) {
+    if (item.kind === 'desktop') return document.getElementById('publicGalleryPrograms').content.firstElementChild.cloneNode(true);
     const article = el('article'); article.className = 'gallery-card';
     const kind = kinds[item.kind] ? item.kind : 'web';
     const cover = el('div'); cover.className = 'gallery-cover'; cover.dataset.kind = kind; cover.setAttribute('aria-hidden', 'true');
-    const symbol = el('span', { entry: 'E', scratch: 'S', web: '</>', html: '</>', zip: 'ZIP', parkour: '↗' }[kind]); symbol.className = 'gallery-symbol';
+    const symbol = el('span', { entry: 'E', scratch: 'S', web: '</>', html: '</>', zip: 'ZIP', app: 'APP', parkour: '↗' }[kind]); symbol.className = 'gallery-symbol';
     const label = el('span', kinds[kind]); label.className = 'gallery-cover-label';
     cover.append(symbol, label);
     if (kind === 'parkour' && item.map) {
@@ -39,25 +42,14 @@
     const title = el('h3', item.title), description = el('p', String(item.desc || '').replace(/^\[연구소:[a-z]+-\d{2}\]\s*/, '')); description.className = 'gallery-description';
     body.append(meta, title, description);
     if (kind === 'parkour') body.append(el('p', '플레이 조회 '+(item.views||0)+'회 · 로그인 후 플레이')); article.append(cover, body);
-    if (item.file) {
-      const download = el('button', '작품 파일 받기 (.' + item.file.ext + ')'); download.type = 'button'; download.className = 'gallery-open';
-      const note = el('p'); note.className = 'gallery-file-status'; note.setAttribute('role', 'status');
-      download.onclick = async () => {
-        download.disabled = true; note.textContent = '파일을 불러오는 중이에요.';
-        try {
-          const file = await api('galleryPublicFile', { id: item.id });
-          const bytes = Uint8Array.from(atob(file.data), c => c.charCodeAt(0));
-          const url = URL.createObjectURL(new Blob([bytes], { type: file.mime }));
-          const link = el('a'); link.href = url; link.download = file.name;
-          article.append(link); link.click(); link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
-          note.textContent = '파일을 내려받았어요. 해당 제작 도구에서 열어 보세요.';
-        } catch { note.textContent = '파일을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; }
-        finally { download.disabled = false; }
-      };
-      body.append(download, note);
+    if (item.file && ['html', 'htm', 'zip'].includes(item.file.ext)) {
+      const play = el('a', '작품 실행하기 ▶'); play.className = 'gallery-open';
+      play.href = 'gallery-runner/?id=' + encodeURIComponent(item.id); play.target = '_blank'; play.rel = 'noopener noreferrer';
+      body.append(play);
+    } else if (item.file && !/^https:\/\//i.test(item.url)) {
+      body.append(el('p', '엔트리·스크래치 공유 링크를 등록하면 바로 실행할 수 있어요.'));
     } else if (/^https:\/\//i.test(item.url)) {
-      const link = el('a', '작품 열어 보기 ↗'); link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      const link = el('a', '작품 실행하기 ▶'); link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
       link.className = 'gallery-open'; body.append(link);
     }
     return article;
@@ -71,14 +63,19 @@
       ]);
       thumbnails = snapshots.items || {};
       apiUrl = config.apiUrl;
-      if (!apiUrl) throw new Error('gallery unavailable');
-      const data = await api('galleryPublicList');
-      const items = Array.isArray(data.items) ? data.items : [];
+      let unavailable = false;
+      const data = apiUrl ? await api('galleryPublicList').catch(() => { unavailable = true; return {}; }) : (unavailable = true, {});
+      const items = [...(Array.isArray(data.items) ? data.items : []), program];
       let page = 0, category = 'all';
-      const categoryOf = item => item.file ? 'file' : (kinds[item.kind] ? item.kind : 'web');
+      const categoryOf = item => {
+        if (item.kind === 'desktop') return 'desktop';
+        if (['entry', 'scratch'].includes(item.kind)) return item.kind;
+        if (item.kind === 'app' || ['apk', 'aab'].includes(item.file?.ext)) return 'app';
+        return item.file ? 'file' : 'web';
+      };
       const filters = document.getElementById('publicGalleryFilters');
-      const categories = [['all', '전체'], ['web', '웹 작품'], ['entry', '엔트리'], ['scratch', '스크래치'], ['file', '파일 작품'], ['parkour', '파쿠르 맵']];
-      filters.replaceChildren(...categories.filter(([key]) => key === 'all' || items.some(item => categoryOf(item) === key)).map(([key, label]) => {
+      const categories = [['all', '전체'], ['web', '웹작품'], ['file', '파일작품'], ['app', '앱'], ['desktop', '응용프로그램'], ['entry', '엔트리'], ['scratch', '스크래치']];
+      filters.replaceChildren(...categories.map(([key, label]) => {
         const button = el('button', label); button.type = 'button'; button.dataset.category = key;
         button.onclick = () => { category = key; page = 0; render(); };
         return button;
@@ -88,19 +85,24 @@
       previous.type = next.type = 'button'; counter.setAttribute('aria-live', 'polite');
       function render() {
         const filtered = items.filter(item => category === 'all' || categoryOf(item) === category);
-        box.replaceChildren(...filtered.slice(page * 4, page * 4 + 4).map(card));
+        box.replaceChildren(...filtered.slice(page * pageSize, (page + 1) * pageSize).map(card));
+        if (!filtered.length) box.append(el('p', '이 분류에 등록된 작품이 아직 없어요.'));
         filters.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.category === category)));
-        previous.disabled = page === 0; next.disabled = (page + 1) * 4 >= filtered.length;
-        counter.textContent = (page + 1) + ' / ' + Math.ceil(filtered.length / 4); pages.hidden = filtered.length <= 4;
+        previous.disabled = page === 0; next.disabled = (page + 1) * pageSize >= filtered.length;
+        counter.textContent = (page + 1) + ' / ' + Math.max(1, Math.ceil(filtered.length / pageSize)); pages.hidden = filtered.length <= pageSize;
       }
       previous.onclick = () => { page--; render(); };
       next.onclick = () => { page++; render(); };
       document.getElementById('publicGalleryPages')?.remove();
-      if (items.length > 4) {
+      if (items.length > pageSize) {
         pages.id = 'publicGalleryPages'; pages.append(previous, counter, next); box.after(pages);
       }
       render();
-      status.textContent = items.length ? '공개 작품 ' + items.length + '개 · 로그인 없이 감상할 수 있어요.' : '아직 공개된 작품이 없어요. 새로운 작품을 기다려 주세요.';
+      status.textContent = items.length ? '공개 작품 ' + (items.length - 1) + '개 · PC 수업 도구 · 한 페이지 최대 20개' : '아직 공개된 작품이 없어요. 새로운 작품을 기다려 주세요.';
+      if (unavailable) {
+        status.textContent = '학생 작품을 불러오지 못했어요. PC 수업 도구는 이용할 수 있어요. ';
+        const retry = el('button', '다시 불러오기'); retry.type = 'button'; retry.onclick = load; status.append(retry);
+      }
     } catch {
       status.textContent = '작품을 불러오지 못했어요. ';
       const retry = el('button', '다시 불러오기'); retry.type = 'button'; retry.onclick = load;
