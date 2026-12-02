@@ -28,6 +28,16 @@ vm.runInContext(src + `
   teacher_ = a => { if (a !== 'teacher') throw new Error('권한'); return { email: 't@example.test' }; };
 `, Object.assign(ctx, { TABS: { tabs } }));
 const run = x => vm.runInContext(x, ctx);
+tabs.gallery=[
+ ['work1','1','김하루','','웹 작품','https://example.test/work','web','직접 만든 웹 작품','me','개인','[]',D(2026,11,4),D(2026,12,1),'','',''],
+ ['work2','1','김하루','','파일 작품','','html','파일로 만든 작품','class','대기','[]',D(2026,11,5),D(2026,11,5),'PRIVATE_DRIVE_FILE','private.html',50],
+ ['hidden','1','김하루','','숨긴 작품','https://example.test/hidden','web','','all','숨김','[]',D(2026,11,6)],
+ ['other','2','다른 학생','','다른 학생 작품','https://example.test/other','web','','all','승인','[]',D(2026,11,6)],
+ ['old','1','김하루','','지난달 작품','https://example.test/old','web','','all','승인','[]',D(2026,10,6)],
+ ['future','1','김하루','','다음달 작품','https://example.test/future','web','','all','승인','[]',D(2026,12,6)]
+];
+tabs.gallery.push(tabs.gallery[0]);
+const monthWorks=run(`reportWorks_('1','2026-11')`);assert.equal(monthWorks.length,2);assert.equal(monthWorks[0].title,'웹 작품');assert.equal(monthWorks[1].file,true);assert(!JSON.stringify(monthWorks).includes('PRIVATE_DRIVE_FILE'));assert(!JSON.stringify(monthWorks).includes('private.html'));
 
 // 1) 선생님만 저장할 수 있고, 같은 달은 덮어쓴다
 assert.throws(() => run(`ACTIONS_.reportSave({auth:'student',studentId:'1',month:'2026-11',comment:'x'})`));

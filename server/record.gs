@@ -1242,6 +1242,12 @@ function reportActivities_(workbooks, id, month) {
   });
   return rest;
 }
+function reportWorks_(id, month) {
+  const seen={};
+  return rows_('gallery').filter(r => r[0] && String(r[1])===id && String(r[9]||'')!=='숨김' && r[11] instanceof Date && ymOf_(r[11])===month)
+    .filter(r => {const key=String(r[0]);if(seen[key])return false;seen[key]=true;return true;})
+    .map(r => ({id:String(r[0]),studentId:id,title:String(r[4]||'제목 없는 작품').slice(0,150),desc:String(r[7]||'').slice(0,300),kind:String(r[6]||'web'),url:/^https:\/\/[^\s<>"']+$/i.test(String(r[5]||''))?String(r[5]):'',day:Utilities.formatDate(r[11],Session.getScriptTimeZone(),'yyyy-MM-dd'),file:!!r[13]}));
+}
 function reportData_(student, month) {
   const id = String(student[0]);
   const rep = rows_('reports').filter(r => String(r[0]) === id && String(r[1]) === month).pop();
@@ -1250,7 +1256,8 @@ function reportData_(student, month) {
   const workbooks = reportActivities_(reportRobotProgress_(st.workbooks, id, month), id, month), pointHistory = st.pointHistory, points = st.points;
   const photos = rep ? reportPhotoIds_(rep).map(fid => { try { return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()); } catch (e) { return ''; } }).filter(Boolean) : [];
   return {
-    student: { id: id, name: String(student[1]), group: String(student[3] || ''), points: points },
+    student: { id: id, name: String(student[1]), group: String(student[3] || ''), points: points, slug:String(student[6]||'') },
+    works: reportWorks_(id,month),
     workbooks: workbooks, pointHistory: pointHistory, month: month, now: Date.now(), saved: snap ? snap.at : 0,
     typing: Array.isArray(st.typing) ? st.typing : reportTyping_(id, month),
     studyDays: pfStudyDays_(id).filter(day => day.slice(0,7) === month),

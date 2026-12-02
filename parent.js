@@ -32,6 +32,13 @@
       var info = { name: d.student.name, group: d.student.group, month: selected, plan: d.report.plan, comment: d.report.comment || '이 달의 선생님 한마디는 아직 없어요.', diagnosis: d.report.diagnosis, data: CHReport.collect(d, d.student, selected), photos: photos };
       var image = new Image(); image.alt = d.student.name + ' 학생 ' + label(selected) + ' 리포트'; image.src = CHReport.draw(info).toDataURL('image/png');
       var content = document.createDocumentFragment(); content.appendChild(image);
+      var works=info.data.works||[];
+      if(works.length){
+        var section=document.createElement('section'),heading=document.createElement('h2');heading.textContent='작품 열어보기';section.appendChild(heading);
+        works.forEach(function(w){var url=!w.file&&/^https:\/\/[^\s<>"']+$/i.test(w.url||'')?w.url:/^[a-z]{1,6}\d{0,3}$/.test(d.student.slug||'')?'https://codemaru.kr/'+d.student.slug:'';if(!url)return;
+          var p=document.createElement('p'),a=document.createElement('a');a.textContent=w.title+(w.file?' · 포트폴리오에서 보기':' · 작품 열기');a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.appendChild(a);section.appendChild(p);
+        });content.appendChild(section);
+      }
       $('out').replaceChildren(content); $('msg').hidden = true; navigation();
       history.replaceState(null, '', '?s=' + encodeURIComponent(student) + '&t=' + encodeURIComponent(token) + '&m=' + selected);
     } catch (error) { if (id !== requestId) return; $('out').replaceChildren(); $('msg').hidden = false; $('msg').textContent = error.message || '리포트를 불러오지 못했어요.'; }

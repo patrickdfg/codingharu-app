@@ -49,7 +49,8 @@
     progress.sort(function (a, b) { return b.at - a.at; });
     var earned = 0;
     (d.pointHistory || []).forEach(function (r) { if (r.studentId === student.id && r.at && ym(r.at) === month && r.amount > 0) earned += r.amount; });
-    return { done: done, progress: progress, earned: earned, points: student.points || 0, typing: Array.isArray(d.typing) ? d.typing : [], studyDays:Array.isArray(d.studyDays)?d.studyDays.length:null };
+    var works=(Array.isArray(d.works)?d.works:[]).filter(function(w){return String(w.studentId)===String(student.id)&&String(w.day||'').slice(0,7)===month;});
+    return { done: done, progress: progress, works:works,slug:student.slug||'',earned: earned, points: student.points || 0, typing: Array.isArray(d.typing) ? d.typing : [], studyDays:Array.isArray(d.studyDays)?d.studyDays.length:null };
   }
 
   // 글을 폭에 맞춰 어절(띄어쓰기) 단위로 줄을 나눈다. 한 어절이 한 줄보다 길 때만 글자 단위로 끊는다
@@ -91,6 +92,7 @@
       var lessons=lessonCount(info.comment);
       if(lessons!==null)stats.push(['이번 달 참여한 수업',lessons+'회']);
       if(info.data.earned>0)stats.push(['이번 달 학습 포인트','+'+info.data.earned.toLocaleString()]);
+      var works=info.data.works||[];if(works.length)stats.push(['이번 달 만든 작품',works.length+'개']);
       var boxW = stats.length?(inner-16*(stats.length-1))/stats.length:inner;
       stats.forEach(function (s, i) {
         var x = PAD + i * (boxW + 16);
@@ -122,6 +124,9 @@
       if(info.data.done.length)section('이번 달 마무리한 배움',info.data.done.slice(0,12).map(function(x){return x.title;}).concat(info.data.done.length>12?['그 밖에 '+(info.data.done.length-12)+'개']:[]),'');
       var progress=info.data.progress.filter(function(x){return !x.needsReview&&x.done>0;});
       if(progress.length)section('차근차근 배우고 있어요',progress.slice(0,12).map(function(x){return x.title+(x.total?' · '+x.done+'/'+x.total+(x.unit||'항목'):'');}),'');
+      if(works.length){section('이번 달 만든 작품',works.map(function(w){return w.title+(w.desc?'\n'+w.desc:'');}),'');
+        if(/^[a-z]{1,6}\d{0,3}$/.test(info.data.slug||'')){setFont(24,400);text('작품 모아 보기 · codemaru.kr/'+info.data.slug,PAD,24,C.sub,500);y+=42;}
+      }
       var typing = (info.data.typing || []).filter(function (r) { return (r.lang === 'ko' || r.lang === 'en') && Number.isFinite(r.speed) && r.speed > 0 && r.speed < 2000 && r.accuracy >= 0 && r.accuracy <= 100; });
       if (typing.length) section('타자 연습', typing.map(function (r) { return (r.lang === 'ko' ? '한글' : '영어') + (r.best ? ' 최고 ' : ' 최근 ') + r.speed + '타/분 · 정확도 ' + r.accuracy + '%'; }), '');
       // 과거 저장된 diagnosis도 학부모 이미지에는 넣지 않는다.
