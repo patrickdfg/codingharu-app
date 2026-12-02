@@ -482,3 +482,5 @@ curl -s https://patrickdfg.github.io/codingharu-app/version.json
 
 - 2026-12-02 Codex: 작품 게시판에 학생 작성 탐구 과정(question/improvement/explanation/next)을 20열 JSON으로 저장하고 조회·포트폴리오·공개 갤러리·월간 PNG에 전달. 기존 자료는 빈 기록, 일반 공개범위 수정 시 보존, 승인 작품의 과정 변경은 재승인. 200자 제한/권한/재승인/기록 보존/월별 PNG 회귀 검사 통과.
   공개 카드는 접힌 과정 보기로 길이 유지. 실제 Apps Script 배포와 class 입력 화면 동기화 후속, 실학생 기록 수정/발송 없음.
+
+- 2026-12-02 Codex 실제 반영: 기존 Code.gs 관련 구간만 병합하여 버전39 배포, 공개 galleryPublicList에 process 필드 반환 확인. class c06997e4 동기화 46848398549/Pages 46848540615 성공, 공개 version 848137ca98a89557 일치. 학생 등록·수정은 모의 검사, 실학생 작품을 시험용으로 수정/발송하지 않음.
