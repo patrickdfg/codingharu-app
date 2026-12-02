@@ -29,6 +29,7 @@ assert((await p.getByLabel('학생가 선생님이 전하는 성장 이야기',{
 await p.getByLabel('학생나 학년',{exact:true}).fill('초1');await p.getByRole('button',{name:'학년순 정렬',exact:true}).click();assert((await p.locator('.mr-sheet').first().innerText()).includes('학생나'));
 await p.getByLabel('학생나 학년',{exact:true}).fill('중3');await p.getByRole('button',{name:'학년순 정렬',exact:true}).click();assert((await p.locator('.mr-sheet').first().innerText()).includes('학생가'));
 await p.getByRole('textbox',{name:'학생가 선생님이 전하는 성장 이야기',exact:true}).fill('학생가 검토 의견');await p.getByRole('textbox',{name:'학생나 선생님이 전하는 성장 이야기',exact:true}).fill('학생나 검토 의견');
+await p.getByLabel('학생가 이번 달 수업 횟수',{exact:true}).fill('4');assert((await p.getByLabel('학생가 선생님이 전하는 성장 이야기',{exact:true}).innerText()).startsWith('이번 달에는 총 4회 수업에 참여했습니다.'));
 await p.getByLabel('학생가 수업 관찰',{exact:true}).fill('설명을 차근차근 함');await p.getByRole('button',{name:'교사용 메모 초안 채우기',exact:true}).click();
 assert((await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue()).includes('짧은 활동'));assert((await p.getByLabel('학생나 학습 진단',{exact:true}).inputValue()).includes('응용 문제'));assert((await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue()).includes('설명을 차근차근 함'));
 const initialDiagnosis=await p.getByLabel('학생가 학습 진단',{exact:true}).inputValue(),otherDiagnosis=await p.getByLabel('학생나 학습 진단',{exact:true}).inputValue();
