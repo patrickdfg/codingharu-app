@@ -17,7 +17,7 @@ const TABS_ = {
   points: ['학생 번호', '시각', '종류', '식별자', '점수', '사유', '지급자'],
   reports: ['학생 번호', '달', '다음 달 계획', '선생님 한마디', '저장 시각', '선생님', '사진', '기록', '학습 진단'],
   parents: ['학생 번호', '학생 이름', '학부모 이메일', '수신 동의(Y)', '메모'],
-  gallery: ['ID', '학생 번호', '학생 이름', '반', '제목', '주소', '종류', '소개', '공개 범위', '상태', '좋아요(학생 번호)', '올린 시각', '바꾼 시각', '파일 ID', '파일 이름', '파일 크기', '파쿠르 맵', '플레이 조회수', '오늘 플레이 학생']
+  gallery: ['ID', '학생 번호', '학생 이름', '반', '제목', '주소', '종류', '소개', '공개 범위', '상태', '좋아요(학생 번호)', '올린 시각', '바꾼 시각', '파일 ID', '파일 이름', '파일 크기', '파쿠르 맵', '플레이 조회수', '오늘 플레이 학생', '탐구 과정']
 };
 const TAB_NAMES_ = { reports: '월간 리포트', parents: '학부모', points: '포인트 내역', teachers: '선생님', students: '학생', devices: '기기', workbooks: '워크북 기록', visits: '수업 기록', gallery: '작품 게시판' };
 const DEVICE_DAYS_ = 365;
@@ -459,7 +459,7 @@ const ACTIONS_ = {
   galleryPublicList() {
     const items = rows_('gallery').filter(r => r[0] && r[8] === 'all' && r[9] === '승인').map(r => {
       const it = galleryItem_(r);
-      return { id: it.id, title: it.title, url: it.url, kind: it.kind, desc: it.desc,
+      return { id: it.id, title: it.title, url: it.url, kind: it.kind, desc: it.desc, process: it.process,
         file: it.fileId ? { ext: galleryExt_(it.fileName), size: it.fileSize } : null,
         at: r[11] instanceof Date ? r[11].getTime() : 0, ...(it.kind === 'parkour' ? { views: it.views, map: parkourPreview_(r), game: parkourGame_(r) } : {}) };
     });
@@ -483,7 +483,7 @@ const ACTIONS_ = {
       const mine = it.studentId === v.id;
       if (!galleryCanSee_(v, it)) return;
       const likes = galleryLikes_(r[10]);
-      items.push({ id: it.id, studentId: it.studentId, name: it.name, group: it.group, title: it.title, url: it.url, kind: it.kind, desc: it.desc,
+      items.push({ id: it.id, studentId: it.studentId, name: it.name, group: it.group, title: it.title, url: it.url, kind: it.kind, desc: it.desc, process: it.process,
         file: it.fileId ? { name: it.fileName, size: it.fileSize, ext: galleryExt_(it.fileName) } : null,
         vis: it.vis, status: (v.teacher || mine) ? it.status : '승인', mine: mine, likes: likes.length, liked: !v.teacher && likes.indexOf(v.id) >= 0, views: it.views, map: it.kind === 'parkour' ? parkourPreview_(r) : null, game: it.kind === 'parkour' ? parkourGame_(r) : null,
         at: r[11] instanceof Date ? r[11].getTime() : 0, day: r[11] instanceof Date ? Utilities.formatDate(r[11], tz, 'yyyy-MM-dd') : '' });
@@ -497,6 +497,7 @@ const ACTIONS_ = {
     const map = req.map ? parkourMap_(req.map) : null;
     const title = String(req.title || '').replace(/\s+/g, ' ').trim();
     const desc = String(req.desc || '').replace(/\s+/g, ' ').trim();
+    const process = galleryProcess_(req.process);
     const file = !map && req.file ? galleryCheckFile_(req.file) : null;
     const url = map || file ? '' : String(req.url || '').trim();
     const vis = galleryVis_(req.vis);
@@ -525,7 +526,7 @@ const ACTIONS_ = {
       id = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
       const now = new Date();
       sh.appendRow([id, v.id, v.name, group, title, map ? 'https://codemaru.kr/v/coding/' + (map.game === 'run' ? 'parkour' : 'bounceball') + '/?map=' + id : url, map ? 'parkour' : file ? file.kind : galleryKind_(url), desc, vis, status, '[]', now, now,
-        saved ? saved.getId() : '', file ? file.name : '', file ? file.bytes.length : '', map ? JSON.stringify(map) : '', 0, '']);
+        saved ? saved.getId() : '', file ? file.name : '', file ? file.bytes.length : '', map ? JSON.stringify(map) : '', 0, '', JSON.stringify(process)]);
     });
     return { id: id, status: status };
   },
@@ -582,6 +583,7 @@ const ACTIONS_ = {
       const it = galleryItem_(f.row);
       const title = req.title == null ? it.title : String(req.title).replace(/\s+/g, ' ').trim();
       const desc = req.desc == null ? it.desc : String(req.desc).replace(/\s+/g, ' ').trim();
+      const process = req.process == null ? it.process : galleryProcess_(req.process);
       const vis = req.vis == null ? it.vis : galleryVis_(req.vis);
       if (title.length < 1 || title.length > 40) throw new Error('제목은 1~40자로 써 주세요.');
       if (desc.length > 200) throw new Error('소개는 200자까지 쓸 수 있어요.');
@@ -589,12 +591,13 @@ const ACTIONS_ = {
       if (vis === 'me') status = '개인';
       else if (v.teacher) status = '승인';
       else if (it.status === '숨김') status = '숨김';
-      else if (it.vis === 'me' || title !== it.title || desc !== it.desc) status = '대기';
+      else if (it.vis === 'me' || title !== it.title || desc !== it.desc || JSON.stringify(process) !== JSON.stringify(it.process)) status = '대기';
       else if (vis === 'all' && it.vis === 'class') status = '대기';
       else status = it.status;
       sh.getRange(f.index, 4, 1, 2).setValues([[group, title]]);
       sh.getRange(f.index, 8, 1, 3).setValues([[desc, vis, status]]);
       sh.getRange(f.index, 13).setValue(new Date());
+      sh.getRange(f.index, 20).setValue(JSON.stringify(process));
     });
     return { status: status };
   },
@@ -647,7 +650,7 @@ const ACTIONS_ = {
     const studyDays = pfStudyDays_(id);
     const works = rows_('gallery').filter(g => g[0] !== '' && String(g[1]) === id && String(g[9] || '') !== '숨김').map(g => {
       const it = galleryItem_(g);
-      return { id: it.id, title: it.title, url: /^https:\/\//i.test(it.url) ? it.url : '', kind: it.kind, desc: it.desc,
+      return { id: it.id, title: it.title, url: /^https:\/\//i.test(it.url) ? it.url : '', kind: it.kind, desc: it.desc, process: it.process,
         file: it.fileId ? { name: it.fileName, ext: galleryExt_(it.fileName), size: it.fileSize } : null, at: ms(g[11]), day: dayOf(g[11]) };
     });
     lessons.sort((a, b) => b.at - a.at); progress.sort((a, b) => b.at - a.at); works.sort((a, b) => b.at - a.at);
@@ -758,9 +761,24 @@ function galleryKind_(url) {
   return 'web';
 }
 function galleryLikes_(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+// Student-authored process: optional for legacy and quick map sharing; never synthesize answers.
+function galleryProcess_(value) {
+  if (value == null || value === '') return {};
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('탐구 기록을 다시 확인해 주세요.');
+  const out = {};
+  ['question','improvement','explanation','next'].forEach(key => {
+    const text = String(value[key] == null ? '' : value[key]).replace(/\r\n?/g,'\n').trim();
+    if (text.length > 200) throw new Error('탐구 기록은 항목마다 200자까지 써 주세요.');
+    if (text) out[key] = text;
+  });
+  return out;
+}
+function galleryStoredProcess_(raw) {
+  try { return galleryProcess_(JSON.parse(String(raw || '{}'))); } catch(e) { return {}; }
+}
 function galleryItem_(r) {
   return { id: String(r[0]), studentId: String(r[1]), name: String(r[2]), group: String(r[3] || '').trim(), title: String(r[4]), url: String(r[5]),
-    kind: String(r[6] || 'web'), desc: String(r[7] || ''), vis: String(r[8] || 'me'), status: String(r[9] || '대기'),
+    kind: String(r[6] || 'web'), desc: String(r[7] || ''), process:galleryStoredProcess_(r[19]), vis: String(r[8] || 'me'), status: String(r[9] || '대기'),
     fileId: String(r[13] || ''), fileName: String(r[14] || ''), fileSize: Number(r[15]) || 0, views: Math.max(0, Number(r[17]) || 0) };
 }
 function parkourMap_(map) {
@@ -1246,7 +1264,7 @@ function reportWorks_(id, month) {
   const seen={};
   return rows_('gallery').filter(r => r[0] && String(r[1])===id && String(r[9]||'')!=='숨김' && r[11] instanceof Date && ymOf_(r[11])===month)
     .filter(r => {const key=String(r[0]);if(seen[key])return false;seen[key]=true;return true;})
-    .map(r => ({id:String(r[0]),studentId:id,title:String(r[4]||'제목 없는 작품').slice(0,150),desc:String(r[7]||'').slice(0,300),kind:String(r[6]||'web'),url:/^https:\/\/[^\s<>"']+$/i.test(String(r[5]||''))?String(r[5]):'',day:Utilities.formatDate(r[11],Session.getScriptTimeZone(),'yyyy-MM-dd'),file:!!r[13]}));
+    .map(r => ({id:String(r[0]),studentId:id,title:String(r[4]||'제목 없는 작품').slice(0,150),desc:String(r[7]||'').slice(0,300),kind:String(r[6]||'web'),process:galleryStoredProcess_(r[19]),url:/^https:\/\/[^\s<>"']+$/i.test(String(r[5]||''))?String(r[5]):'',day:Utilities.formatDate(r[11],Session.getScriptTimeZone(),'yyyy-MM-dd'),file:!!r[13]}));
 }
 function reportData_(student, month) {
   const id = String(student[0]);

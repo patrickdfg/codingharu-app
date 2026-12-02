@@ -41,6 +41,10 @@
     const meta = el('span', kinds[kind]); meta.className = 'gallery-kind';
     const title = el('h3', item.title), description = el('p', String(item.desc || '').replace(/^\[연구소:[a-z]+-\d{2}\]\s*/, '')); description.className = 'gallery-description';
     body.append(meta, title, description);
+    const process = item.process || {}, notes = el('details'); notes.className = 'gallery-process';
+    notes.append(el('summary', '만든 과정과 나의 생각'));
+    [['question','탐구한 질문'],['improvement','직접 개선한 점'],['explanation','스스로 설명할 수 있는 부분'],['next','다음 도전']].forEach(([key,label]) => {if(process[key]){notes.append(el('strong',label),el('p',process[key]));}});
+    if(notes.children.length > 1) body.append(notes);
     if (kind === 'parkour') body.append(el('p', '플레이 조회 '+(item.views||0)+'회 · 로그인 후 플레이')); article.append(cover, body);
     if (item.file && ['html', 'htm', 'zip'].includes(item.file.ext)) {
       const play = el('a', '작품 실행하기 ▶'); play.className = 'gallery-open';
