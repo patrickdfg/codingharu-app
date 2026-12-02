@@ -261,8 +261,9 @@
       var file = null, link = readyLink, linkNote = el('p', '학부모 링크 준비됨 · 안내글에 함께 들어가요', 'report-link');
       canvas.toBlob(function (blob) { file = new File([blob], fname, { type: 'image/png' }); }, 'image/png');
       function message() {
+        var summary=[],lessons=lessonCount(info.comment);if(lessons!==null)summary.push('이번 달 수업 '+lessons+'회');if(info.data.earned>0)summary.push('학습 포인트 +'+info.data.earned.toLocaleString());
         return '[코드마루] ' + info.name + ' 학생 ' + monthLabel(info.month) + ' 리포트를 보내드려요.\n' +
-          '이번 달 완료한 수업 ' + info.data.done.length + '개 · 포인트 +' + info.data.earned.toLocaleString() +
+          summary.join(' · ') +
           (link ? '\n\n리포트 자세히 보기(언제든 다시 열 수 있어요)\n' + link : '');
       }
       function copy(text) { return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(); }
