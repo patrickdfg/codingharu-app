@@ -141,7 +141,6 @@
       diagnose:async function(){await ready;if(!diagnosis.value.trim()){diagnosis.value=diagnose(data,profile());saveDraft();}}
     };
   }
-  function safeName(text){return String(text).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,70);}
   async function exportBatch(editors, say, progress){
     if(!editors.length)throw Error('먼저 기록표를 만들어 주세요.');
     editors.forEach(function(e){e.lock(true);});
@@ -149,7 +148,7 @@
       var jobs=await Promise.all(editors.map(function(e){return e.snapshot();}));
       if(document.fonts)await document.fonts.ready;
       await api('reportProfilesSave',{profiles:jobs.map(function(j){return j.profile;})});
-      var files=[],failures=[];
+      var files=[],failures=[],usedNames=Object.create(null);
       for(var i=0;i<jobs.length;i++){
         var job=jobs[i];say((i+1)+'/'+jobs.length+' · '+job.student.name+' 리포트 저장·이미지 생성 중…');
         try{
@@ -160,7 +159,8 @@
           var images=await Promise.all((d.report.photos||[]).map(loadImage));
           var canvas=CHReport.draw({name:d.student.name,group:d.student.group,month:d.month,comment:d.report.comment,plan:d.report.plan,diagnosis:d.report.diagnosis,photos:images,data:CHReport.collect(d,d.student,d.month)});
           var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});if(!blob)throw Error('이미지를 만들지 못했어요.');
-          files.push({name:job.month+'/'+safeName(job.student.name)+'_'+safeName(job.student.id)+'.png',blob:blob});editors[i].commit(d.report.diagnosis);if(progress)progress(job,blob);
+          var copy=1,fileName=CHReport.fileName(job.student.name,job.month);while(usedNames[fileName.toLowerCase()])fileName=CHReport.fileName(job.student.name,job.month,++copy);usedNames[fileName.toLowerCase()]=true;
+          files.push({name:job.month+'/'+fileName,blob:blob});editors[i].commit(d.report.diagnosis);if(progress)progress(job,blob);
         }catch(e){failures.push(job.student.name+': '+e.message);}
       }
       if(!files.length)throw Error('이미지를 만들지 못했어요. '+failures.join(' / '));

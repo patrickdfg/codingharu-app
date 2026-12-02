@@ -5,6 +5,7 @@ const {chromium}=require('C:/Users/egiby/.cache/codex-runtimes/codex-primary-run
  const result=await p.evaluate(()=>{
   const captured=[],original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){captured.push(String(t));return original.call(this,t,...a);};
   const body='만들기 활동에서 손재주를 보여 주었습니다.',comment=CHReport.withLessonCount(body,4);
+  if(CHReport.fileName('학생','2026-11')!=='학생_11월.png'||CHReport.fileName('학생','2026-01')!=='학생_1월.png'||CHReport.fileName('학생','2026-11',2)!=='학생_11월 (2).png')throw Error('월별 파일명 오류');
   CHReport.draw({name:'학생',month:'2026-11',comment,plan:'다음에는 센서를 탐구합니다.',diagnosis:'교사용 내부 검토 문구',photos:[],data:{done:[],progress:[{title:'미기록 활동',done:0,total:80},{title:'확인 필요 활동',done:2,total:12,needsReview:true},{title:'학습 중인 활동',done:2,total:10}],typing:[{lang:'ko',speed:77,accuracy:98,best:true}],studyDays:3,earned:540,points:540}});
   return {captured,count:CHReport.lessonCount(comment),body:CHReport.withLessonCount(comment,null),unknown:CHReport.lessonCount(body)};
  });

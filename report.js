@@ -7,6 +7,7 @@
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function ym(ms) { var d = new Date(Number(ms) + 9 * 3600000); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); }
   function monthLabel(v) { var p = v.split('-'); return p[0] + '년 ' + Number(p[1]) + '월'; }
+  function fileName(name,month,copy){var safe=String(name||'학생').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().replace(/[. ]+$/,'').slice(0,70)||'학생';return safe+'_'+Number(String(month).split('-')[1])+'월'+(copy>1?' ('+copy+')':'')+'.png';}
   // 교사가 작성한 월별 수업 횟수 문장만 사용한다. 앱 방문/완료 체크로 추정하지 않는다.
   function lessonCount(comment){var m=String(comment||'').match(/^이번 달에는 총 (\d{1,2})회 수업에 참여했습니다\./);return m?Number(m[1]):null;}
   function withLessonCount(comment,count){var body=String(comment||'').replace(/^이번 달에는 총 \d{1,2}회 수업에 참여했습니다\.\s*/,'').trim();return (count==null?'':'이번 달에는 총 '+count+'회 수업에 참여했습니다.\n\n')+body;}
@@ -254,7 +255,7 @@
       var canvas = draw(info);
       out.textContent = '';
       var img = el('img'); img.alt = info.name + ' 학생 ' + monthLabel(job.month) + ' 리포트'; img.src = canvas.toDataURL('image/png'); out.appendChild(img);
-      var fname = '코드마루_' + info.name + '_' + job.month + '.png';
+      var fname = fileName(info.name,job.month);
       // 카톡 보내기 한 번에 그림 + 안내글(학부모 링크 포함)을 넘긴다.
       // navigator.share 는 누른 순간에 바로 불러야 해서(서버를 기다리면 막힌다) 그림 파일과 링크를 미리 준비해 둔다.
       var file = null, link = readyLink, linkNote = el('p', '학부모 링크 준비됨 · 안내글에 함께 들어가요', 'report-link');
@@ -308,5 +309,5 @@
     }
   }
 
-  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym, bindPhotoDrop:bindPhotoDrop,lessonCount:lessonCount,withLessonCount:withLessonCount };
+  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym, bindPhotoDrop:bindPhotoDrop,lessonCount:lessonCount,withLessonCount:withLessonCount,fileName:fileName };
 })(window);
