@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{try{const f=path.join(root,new URL(re
 await new Promise(r=>server.listen(8836,r));const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
 const context=await browser.newContext({acceptDownloads:true}),requests=[],saved={},profiles={};let failSecond=false;
-const students=[{id:'1',name:'학생가',status:'승인',points:999,group:''},{id:'2',name:'학생나',status:'승인',points:999,group:''}];
+const students=[{id:'1',name:'학생가',grade:'초2',status:'승인',points:999,group:''},{id:'2',name:'학생나',grade:'초1',status:'승인',points:999,group:''}];
 await context.addInitScript(()=>{sessionStorage.setItem('codingharu-session',JSON.stringify({role:'teacher'}));sessionStorage.setItem('codingharu-auth',JSON.stringify('fixture-teacher'));window.drawn=[];const draw=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){window.drawn.push(String(t));return draw.call(this,t,...a);};});
 await context.route('**/record-config.json',r=>r.fulfill({json:{apiUrl:api,clientId:'fixture'}}));
 await context.route(api,async r=>{const q=r.request().postDataJSON();requests.push(q);assert.equal(q.auth,'fixture-teacher');let data={};
@@ -18,7 +18,10 @@ else if(q.action==='reportDraft'){const s=students.find(s=>s.id===q.studentId);d
 else if(q.action==='reportSave'){assert.equal(q.month,'2026-11');assert.equal(q.email,false);assert.equal(q.refresh,false);if(failSecond&&q.studentId==='2')return r.fulfill({json:{ok:false,error:'fixture-save-failed'}});saved[q.studentId]={...saved[q.studentId],...q,photos:q.photos||saved[q.studentId]?.photos||[]};data={link:'https://example.test/parent'};}
 else throw Error('unexpected action '+q.action);
 await r.fulfill({json:{ok:true,...data}});});
-const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://localhost:8836/admin.html#monthly');await p.getByRole('button',{name:'기록표 만들기',exact:true}).click();await p.getByRole('button',{name:'월간 리포트 저장·ZIP 다운로드'}).waitFor({state:'visible'});
+const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://localhost:8836/admin.html#monthly');await p.getByRole('checkbox',{name:'학생가',exact:true}).waitFor();
+assert.deepEqual(await p.locator('.ad-checks h4').allTextContents(),['초1','초2']);assert.deepEqual(await p.locator('.ad-checks label').allTextContents(),['학생나','학생가']);assert.equal(requests.filter(q=>q.action==='reportDraft').length,0,'initial grades arrive with roster, without generating reports');
+await p.reload();await p.getByRole('checkbox',{name:'학생가',exact:true}).waitFor();assert.deepEqual(await p.locator('.ad-checks h4').allTextContents(),['초1','초2'],'fresh page restores server grades');
+await p.getByRole('button',{name:'기록표 만들기',exact:true}).click();await p.getByRole('button',{name:'월간 리포트 저장·ZIP 다운로드'}).waitFor({state:'visible'});
 assert.equal(await p.locator('.mr-sheet').count(),2);assert.equal(await p.getByRole('textbox',{name:'학생가 선생님이 전하는 성장 이야기',exact:true}).innerText(),'기존 학생가 의견');
 await p.getByLabel('학생가 선생님이 전하는 성장 이야기',{exact:true}).fill('학생나는 수업을 잘 따라 오고 있습니다. 다음달 부터 센서활용등도 준비합니다.');
 const firstSheet=p.locator('.mr-sheet').first();await firstSheet.getByRole('button',{name:'글 매끄럽게 다듬기',exact:true}).click();

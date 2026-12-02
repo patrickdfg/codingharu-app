@@ -39,3 +39,8 @@ const m=run(`ACTIONS_.monthStats({auth:'teacher',month:'2026-11'})`);
 assert.equal(m.stats['1'].days,2); assert.equal(m.stats['1'].earned,100); assert.equal(m.stats['1'].spent,30); assert.equal(m.stats['2'].earned,40);
 assert.throws(()=>run(`ACTIONS_.monthStats({auth:'teacher',month:'2026-13'})`)); assert.throws(()=>run(`ACTIONS_.monthStats({auth:'student',month:'2026-11'})`));
 console.log('관리자 페이지 서버 시험 통과(회원 정보 고치기·휴원 로그인·월말 통계)');
+run(`pfEnsureSlugs_=()=>{};sheets.workbooks=[['번호']];PropertiesService={getScriptProperties:()=>({getProperties:()=>({'report-profile:1':JSON.stringify({grade:'초4',goal:'private-goal',observation:'private-observation',extraDays:['2026-11-01']}),'report-profile:2':'invalid-json'})})};`);
+assert.throws(()=>run(`ACTIONS_.admin({auth:'student'})`),/권한/);
+const admin=run(`ACTIONS_.admin({auth:'teacher'})`);assert.equal(admin.students[0].grade,'초4');assert.equal(admin.students[1].grade,'');assert.equal(admin.students[2].grade,'');
+assert(!JSON.stringify(admin).includes('private-goal'));assert(!JSON.stringify(admin).includes('private-observation'));
+console.log('첫 명단 학년 조회·미등록/손상 프로필·교사 인증·학년만 반환 검사 통과');

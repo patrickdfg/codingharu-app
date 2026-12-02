@@ -446,7 +446,7 @@
     month.type = 'month'; month.min = '2026-11'; month.max = ym(Date.now()); month.value = monthlyState.month || defMonth; month.setAttribute('aria-label', '기록표 달');
     tools.append(month, g); card.appendChild(tools);
     var box = el('div', null, 'ad-checks'), picked = {};
-    function gradeOf(s){return monthlyState.grades[s.id]||'';}
+    function gradeOf(s){return Object.prototype.hasOwnProperty.call(monthlyState.grades,s.id)?monthlyState.grades[s.id]:s.grade||'';}
     function byGrade(a,b){return CHMonthlyReports.gradeRank(gradeOf(a))-CHMonthlyReports.gradeRank(gradeOf(b))||a.name.localeCompare(b.name,'ko');}
     (monthlyState.ids || []).forEach(function (id) { picked[id] = 1; });
     function drawList() {

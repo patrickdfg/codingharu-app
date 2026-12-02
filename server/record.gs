@@ -132,8 +132,10 @@ const ACTIONS_ = {
     const ms = d => (d instanceof Date ? d.getTime() : 0);
     let pointRows; withLock_(() => { pointRows = rows_('points'); });
     const totals = {}; pointRows.forEach(r => { const id = String(r[0]); totals[id] = (totals[id] || 0) + (Number(r[4]) || 0); });
+    const reportProfiles = PropertiesService.getScriptProperties().getProperties();
+    function savedGrade(id) { try { return String(JSON.parse(reportProfiles['report-profile:' + id] || '{}').grade || '').slice(0,20); } catch(e) { return ''; } }
     const students = rows_('students').filter(r => r[0] !== '' && r[1] !== '')
-      .map(r => ({ id: String(r[0]), name: String(r[1]), group: String(r[3] || ''), memo: String(r[4] || ''), status: String(r[5] || '').trim(), pending: pending_(r), slug: String(r[6] || ''), points: totals[String(r[0])] || 0 }));
+      .map(r => ({ id: String(r[0]), name: String(r[1]), grade: savedGrade(String(r[0])), group: String(r[3] || ''), memo: String(r[4] || ''), status: String(r[5] || '').trim(), pending: pending_(r), slug: String(r[6] || ''), points: totals[String(r[0])] || 0 }));
     const wbRows = rows_('workbooks');
     const workbooks = wbRows.map(r => ({
       studentId: String(r[0]), workbook: String(r[2]), title: String(r[3]), page: String(r[4]),
