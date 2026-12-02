@@ -7,6 +7,9 @@
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function ym(ms) { var d = new Date(Number(ms) + 9 * 3600000); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); }
   function monthLabel(v) { var p = v.split('-'); return p[0] + '년 ' + Number(p[1]) + '월'; }
+  // 교사가 작성한 월별 수업 횟수 문장만 사용한다. 앱 방문/완료 체크로 추정하지 않는다.
+  function lessonCount(comment){var m=String(comment||'').match(/^이번 달에는 총 (\d{1,2})회 수업에 참여했습니다\./);return m?Number(m[1]):null;}
+  function withLessonCount(comment,count){var body=String(comment||'').replace(/^이번 달에는 총 \d{1,2}회 수업에 참여했습니다\.\s*/,'').trim();return (count==null?'':'이번 달에는 총 '+count+'회 수업에 참여했습니다.\n\n')+body;}
   function cleanTitle(t) { return String(t || '').replace(/\s*[·|]\s*코드마루\s*$/, '').trim() || '이름 없는 수업'; }
   function bindPhotoDrop(target, addFiles, enabled) {
     target.classList.add('report-drop');
@@ -81,15 +84,28 @@
       y = 160; text(info.name + ' 학생', PAD, 54, '#ffffff', 800);
       y = 212; text(monthLabel(info.month) + (info.group ? ' · ' + info.group : ''), PAD, 28, '#c9bfdc', 500);
       y = 250;
-      // 요약 숫자 3칸
+      // 학부모에게 의미 있는 이번 달 기록만 표시한다. 앱 기록을 출석 일수로 부르지 않는다.
       y += 44;
-      var boxW = (inner - 32) / 3, stats = [['완료한 수업', info.data.done.length + '개'], ['이번 달 포인트', '+' + info.data.earned.toLocaleString()], ['누적 포인트', info.data.points.toLocaleString()]];
+      var stats=[];
+      var lessons=lessonCount(info.comment);
+      if(lessons!==null)stats.push(['이번 달 참여한 수업',lessons+'회']);
+      if(info.data.earned>0)stats.push(['이번 달 학습 포인트','+'+info.data.earned.toLocaleString()]);
+      var boxW = stats.length?(inner-16*(stats.length-1))/stats.length:inner;
       stats.forEach(function (s, i) {
         var x = PAD + i * (boxW + 16);
         if (real) { ctx.fillStyle = C.card; roundRect(ctx, x, y, boxW, 150, 22); ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke(); }
         var yy = y; y = yy + 56; text(s[0], x + 28, 26, C.sub, 500); y = yy + 118; text(s[1], x + 28, 46, C.violet, 800); y = yy;
       });
-      y += 150 + 64;
+      if(stats.length)y+=150+54;
+      // 선생님의 실제 관찰과 다음 계획을 하나의 성장 이야기로 전달한다.
+      if(withLessonCount(info.comment,null)||info.plan){
+        text('선생님이 전하는 성장 이야기',PAD,34,C.ink,800);y+=22;
+        if(real){ctx.fillStyle=C.lime;ctx.fillRect(PAD,y,64,6);}y+=30;setFont(30,400);
+        var story=[withLessonCount(info.comment,null),info.plan?'다음 배움: '+info.plan:''].filter(Boolean).join('\n\n');
+        var lines=wrap(ctx,story,inner-64),boxH=lines.length*48+56;
+        if(real){ctx.fillStyle='#efeaff';roundRect(ctx,PAD,y,inner,boxH,22);ctx.fill();}
+        var y0=y;y+=62;lines.forEach(function(ln){text(ln,PAD+32,30,C.ink,400);y+=48;});y=y0+boxH+56;
+      }
       function section(title, items, empty) {
         text(title, PAD, 34, C.ink, 800); y += 22;
         if (real) { ctx.fillStyle = C.lime; ctx.fillRect(PAD, y, 64, 6); }
@@ -102,13 +118,12 @@
         });
         y += 34;
       }
-      if(info.data.studyDays!==null && info.data.studyDays!==undefined)section('공부한 날',[info.data.studyDays+'일 · 앱 방문과 선생님 확인 기록 기준'],'');
-      section('이번 달 완료한 수업', info.data.done.slice(0, 12).map(function (x) { return x.title; }).concat(info.data.done.length > 12 ? ['그 밖에 ' + (info.data.done.length - 12) + '개'] : []), '이번 달에는 완료로 표시한 수업이 없어요.');
-      section('진행 중인 워크북', info.data.progress.slice(0, 12).map(function (x) { return x.title + (x.needsReview ? ' · 진행 중 (세부 기록 확인 필요)' : x.unit ? ' · ' + x.done + '/' + x.total + x.unit + ' 진행 중' : x.total ? '  (' + x.done + ' / ' + x.total + ')' : ''); }), '이번 달에 저장된 워크북 기록이 없어요.');
+      if(info.data.done.length)section('이번 달 마무리한 배움',info.data.done.slice(0,12).map(function(x){return x.title;}).concat(info.data.done.length>12?['그 밖에 '+(info.data.done.length-12)+'개']:[]),'');
+      var progress=info.data.progress.filter(function(x){return !x.needsReview&&x.done>0;});
+      if(progress.length)section('차근차근 배우고 있어요',progress.slice(0,12).map(function(x){return x.title+(x.total?' · '+x.done+'/'+x.total+(x.unit||'항목'):'');}),'');
       var typing = (info.data.typing || []).filter(function (r) { return (r.lang === 'ko' || r.lang === 'en') && Number.isFinite(r.speed) && r.speed > 0 && r.speed < 2000 && r.accuracy >= 0 && r.accuracy <= 100; });
       if (typing.length) section('타자 연습', typing.map(function (r) { return (r.lang === 'ko' ? '한글' : '영어') + (r.best ? ' 최고 ' : ' 최근 ') + r.speed + '타/분 · 정확도 ' + r.accuracy + '%'; }), '');
-      if (info.diagnosis) section('학습 진단', [info.diagnosis], '');
-      if (info.plan) section('다음 달 계획', [info.plan], '');
+      // 과거 저장된 diagnosis도 학부모 이미지에는 넣지 않는다.
       // 이번 달 수업 사진(넣은 장수만큼): 1장이면 넓게, 2장 이상이면 두 칸씩. 홀수면 마지막 한 장을 넓게. 칸에 맞게 가운데를 잘라 채운다
       var photos = (info.photos || []).filter(function (im) { return im && (im.naturalWidth || im.width); });
       if (photos.length) {
@@ -126,14 +141,6 @@
         });
         y += Math.ceil(photos.length / cols) * (ch + gap) - gap + 56;
       }
-      // 선생님 한마디
-      text('선생님 한마디', PAD, 34, C.ink, 800); y += 22;
-      if (real) { ctx.fillStyle = C.lime; ctx.fillRect(PAD, y, 64, 6); }
-      y += 30;
-      setFont(30, 400);
-      var lines = wrap(ctx, info.comment || '-', inner - 64), boxH = lines.length * 48 + 56;
-      if (real) { ctx.fillStyle = '#efeaff'; roundRect(ctx, PAD, y, inner, boxH, 22); ctx.fill(); }
-      var y0 = y; y += 62; lines.forEach(function (ln) { text(ln, PAD + 32, 30, C.ink, 400); y += 48; }); y = y0 + boxH + 56;
       // 바닥
       text('코드마루 코딩·AI 탐구학원 · 010-9855-1322', PAD, 24, C.sub, 500); y += 40;
       return y + 20;
@@ -157,7 +164,7 @@
     students.forEach(function (s) { var o = el('option', s.name + (s.group ? ' · ' + s.group : '')); o.value = s.id; who.appendChild(o); });
     month.type = 'month'; month.min = '2026-11'; month.max = ym(Date.now()); month.value = ym(d.now || Date.now()); month.required = true; month.setAttribute('aria-label', '리포트 달');
     plan.type = 'text'; plan.maxLength = 120; plan.placeholder = '다음 달 계획 (선택)'; plan.setAttribute('aria-label', '다음 달 계획');
-    comment.maxLength = 400; comment.rows = 3; comment.placeholder = '선생님 한마디 (학부모님께 전할 말)'; comment.setAttribute('aria-label', '선생님 한마디'); comment.required = true;
+    comment.maxLength = 400; comment.rows = 3; comment.placeholder = '이번 달 배운 내용, 칭찬할 모습, 다음 배움'; comment.setAttribute('aria-label', '선생님이 전하는 성장 이야기'); comment.required = true;
     make.type = 'submit';
     // 수업 사진(선택, 8장까지): 기기에서 가로·세로 1280 이하 JPEG 로 줄여 둔다. 리포트 그림·학부모 링크·이메일에 함께 들어간다
     var photoBox = el('div', null, 'report-photos'), pick = el('input'), thumbs = el('div', null, 'report-thumbs');
@@ -297,9 +304,9 @@
       };
       bar2.append(mailBtn, nextBtn);
       out.append(linkNote, bar, bar2);
-      if (!info.data.done.length && !info.data.progress.length) say('이 달에는 기록이 없어요. 선생님 한마디 위주로 보내 주세요.');
+      if (!info.data.done.length && !info.data.progress.length) say('이 달에는 기록이 없어요. 선생님의 관찰을 담은 성장 이야기를 중심으로 작성해 주세요.');
     }
   }
 
-  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym, bindPhotoDrop:bindPhotoDrop };
+  g.CHReport = { mount: mount, collect: collect, draw: draw, monthOf: ym, bindPhotoDrop:bindPhotoDrop,lessonCount:lessonCount,withLessonCount:withLessonCount };
 })(window);

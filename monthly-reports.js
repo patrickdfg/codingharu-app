@@ -109,9 +109,10 @@
   function pump(){while(active<3&&waiting.length){var q=waiting.shift();active++;Promise.resolve().then(q.fn).then(q.resolve,q.reject).then(function(){active--;pump();});}}
   function attach(page,student,month,notes,initialData){
     var box=el('div',null,'mr-report-editor no-print'),status=el('p','저장된 리포트와 학생 정보를 확인하는 중…','ad-note'),fields={};
-    box.appendChild(el('h4','월간 리포트 사진·학습 진단'));
+    box.appendChild(el('h4','사진·다음 배움 준비'));
     [['grade','학년',20],['goal','학습 목표',120],['observation','수업 관찰',400],['extraDays','앱 기록이 빠진 공부 날짜',2400]].forEach(function(f){var l=el('label',f[1]),input=el(f[0]==='observation'?'textarea':'input');input.maxLength=f[2];input.setAttribute('aria-label',student.name+' '+f[1]);if(f[0]==='extraDays')input.placeholder='예: 2026-11-24, 2026-11-30 (앱을 연 날은 자동 기록)';l.appendChild(input);fields[f[0]]=input;box.appendChild(l);});
-    var diagnosis=el('textarea');diagnosis.maxLength=1200;diagnosis.rows=6;diagnosis.setAttribute('aria-label',student.name+' 학습 진단');box.append(button('학습 진단 초안 만들기',function(){ready.then(function(){diagnosis.value=diagnose(data,profile());saveDraft();}).catch(showError);}),el('p','누를 때마다 학년에 맞는 말투와 표현으로 다시 써요. 실제 기록을 바탕으로 한 초안이니 검토·수정한 뒤 저장해 주세요.','ad-note'),diagnosis);
+    var teacherNotes=el('details'),summary=el('summary','교사용 기록 참고 · 학부모 리포트에는 표시하지 않아요');teacherNotes.appendChild(summary);
+    var diagnosis=el('textarea');diagnosis.maxLength=1200;diagnosis.rows=6;diagnosis.setAttribute('aria-label',student.name+' 학습 진단');teacherNotes.append(button('학습 진단 초안 만들기',function(){ready.then(function(){diagnosis.value=diagnose(data,profile());saveDraft();}).catch(showError);}),el('p','기록 확인을 위한 교사용 참고 메모예요. 성장 이야기와 분리해 이 기기에만 보관해요.','ad-note'),diagnosis);box.appendChild(teacherNotes);
     var pickLabel=el('label','수업 사진 (8장까지)'),pick=el('input'),thumbs=el('div',null,'report-thumbs');pick.type='file';pick.accept='image/*';pick.multiple=true;pick.setAttribute('aria-label',student.name+' 수업 사진');pickLabel.appendChild(pick);box.append(pickLabel,thumbs,status);page.appendChild(box);
     var data=null,urls=[],changed=false,photoTask=Promise.resolve(),busy=false,draftKey='codemaru-report-draft-'+month+'-'+student.id,draftBase='';
     function saveDraft(){try{localStorage.setItem(draftKey,JSON.stringify({base:draftBase,value:diagnosis.value}));}catch(e){}}
@@ -119,7 +120,7 @@
     function showError(e){status.textContent=e.message||'불러오지 못했어요.';}
     function profile(){return {id:student.id,grade:fields.grade.value.trim(),goal:fields.goal.value.trim(),observation:fields.observation.value.trim(),extraDays:fields.extraDays.value.split(/[,\s]+/).filter(Boolean)};}
     function renderPhotos(){thumbs.replaceChildren();urls.forEach(function(src,i){var figure=el('figure'),image=el('img');image.src=src;image.alt=student.name+' 수업 사진 '+(i+1);figure.append(image,button('✕',function(){if(busy)return;urls.splice(i,1);changed=true;renderPhotos();}));thumbs.appendChild(figure);});}
-    var ready=queued(async function(){data=initialData||await api('reportDraft',{studentId:student.id,month:month});if(!data.student||data.student.id!==student.id||data.month!==month)throw Error('학생·달이 다른 기록을 받았어요.');var r=data.report||{},p=data.profile||{};Object.keys(fields).forEach(function(k){fields[k].value=k==='extraDays'?(p.extraDays||[]).join(', '):p[k]||'';});draftBase=r.diagnosis||'';diagnosis.value=draftBase;try{var local=JSON.parse(localStorage.getItem(draftKey)||'null');if(local&&local.base===draftBase)diagnosis.value=local.value;}catch(e){}notes.restore(r);urls=(r.photos||[]).slice();renderPhotos();status.textContent='사진·의견·진단은 아래 일괄 저장 버튼을 누르면 월간 리포트에 저장됩니다.';return data;});ready.catch(showError);
+    var ready=queued(async function(){data=initialData||await api('reportDraft',{studentId:student.id,month:month});if(!data.student||data.student.id!==student.id||data.month!==month)throw Error('학생·달이 다른 기록을 받았어요.');var r=data.report||{},p=data.profile||{};Object.keys(fields).forEach(function(k){fields[k].value=k==='extraDays'?(p.extraDays||[]).join(', '):p[k]||'';});draftBase=r.diagnosis||'';diagnosis.value=draftBase;try{var local=JSON.parse(localStorage.getItem(draftKey)||'null');if(local&&local.base===draftBase)diagnosis.value=local.value;}catch(e){}notes.restore(r);urls=(r.photos||[]).slice();renderPhotos();status.textContent='성장 이야기·다음 배움·사진을 검토한 뒤 저장해 주세요. 교사용 메모는 학부모 리포트에 들어가지 않아요.';return data;});ready.catch(showError);
     function addPhotos(selectedFiles){if(busy)return;var files=Array.from(selectedFiles||[]).filter(function(f){return /^image\//.test(f.type);});pick.value='';if(!files.length){status.textContent='사진 파일을 골라 주세요.';return;}photoTask=photoTask.catch(function(){}).then(async function(){await ready;if(urls.length+files.length>8)throw Error('사진은 학생마다 8장까지 골라 주세요.');pick.disabled=true;var selected=await Promise.all(files.map(photo));urls=urls.concat(selected);changed=true;renderPhotos();status.textContent='사진 '+urls.length+'장 준비됨';}).catch(function(e){showError(e);throw e;}).finally(function(){pick.disabled=busy;});photoTask.catch(function(){});}
     pick.onchange=function(){addPhotos(pick.files);};
     CHReport.bindPhotoDrop(pickLabel,addPhotos,function(){return !busy;});
@@ -133,10 +134,10 @@
         await api('reportSave',{studentId:student.id,month:month,comment:comment,plan:current.report?current.report.plan:'',email:false,refresh:false});
         var saved=await api('reportDraft',{studentId:student.id,month:month});
         if(!saved.report||saved.report.comment!==comment)throw Error('저장 결과를 확인하지 못했어요. 다시 확인해 주세요.');
-        status.textContent='선생님 의견을 저장했어요. 사진·학습 진단·다음 달 계획은 그대로 유지했어요.';
+        status.textContent='성장 이야기를 저장했어요. 사진과 다음 달 계획은 그대로 유지했어요.';
       },
-      snapshot:async function(){await ready;await photoTask;var n=notes.read();if(n.comment.length>400||n.plan.length>120)throw Error(student.name+': 의견은 400자, 계획은 120자까지 써 주세요.');var p=profile();return {student:student,month:month,comment:n.comment,plan:n.plan,diagnosis:diagnosis.value.trim()||diagnose(data,p),profile:p,photos:changed?urls.slice():null};},
-      commit:function(savedDiagnosis){changed=false;draftBase=savedDiagnosis||'';try{localStorage.removeItem(draftKey);}catch(e){}},
+      snapshot:async function(){await ready;await photoTask;var n=notes.read();if(n.comment.length>400||n.plan.length>120)throw Error(student.name+': 성장 이야기는 400자, 계획은 120자까지 써 주세요.');return {student:student,month:month,comment:n.comment,plan:n.plan,profile:profile(),photos:changed?urls.slice():null};},
+      commit:function(){changed=false;},
       diagnose:async function(){await ready;if(!diagnosis.value.trim()){diagnosis.value=diagnose(data,profile());saveDraft();}}
     };
   }
@@ -152,7 +153,7 @@
       for(var i=0;i<jobs.length;i++){
         var job=jobs[i];say((i+1)+'/'+jobs.length+' · '+job.student.name+' 리포트 저장·이미지 생성 중…');
         try{
-          var body={studentId:job.student.id,month:job.month,comment:job.comment,plan:job.plan,diagnosis:job.diagnosis,email:false,refresh:false};if(job.photos!==null)body.photos=job.photos;
+          var body={studentId:job.student.id,month:job.month,comment:job.comment,plan:job.plan,email:false,refresh:false};if(job.photos!==null)body.photos=job.photos;
           await api('reportSave',body);
           var d=await api('reportDraft',{studentId:job.student.id,month:job.month});
           if(d.student.id!==job.student.id||d.month!==job.month||!d.report)throw Error('저장한 학생·달의 리포트와 다릅니다.');
