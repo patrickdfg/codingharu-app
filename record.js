@@ -11,6 +11,7 @@
   // 로그인 상태는 탭·앱을 닫으면 사라진다(들어갈 때마다 로그인). 기기 등록 열쇠만 오래 남는다.
   function sget(k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function sput(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  if ((sget(K_SESSION) || {}).role !== 'teacher') sput(K_AUTH, null);
   function put(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   function config() {
@@ -102,7 +103,7 @@
     forgetDevice: function () { put(K_TOKEN, null); put(K_STUDENT, null); sput(K_SESSION, null); sput(K_AUTH, null); forgetHomeKey(); },
     // 로그인 상태: role 은 student(이름+번호) · teacher(구글/마이크로소프트) · offline(기록 서버에 못 닿을 때 기록 없이)
     session: function () { return sget(K_SESSION); },
-    setSession: function (role, extra) { sput(K_SESSION, Object.assign({ role: role, at: Date.now() }, extra || {})); if(role==='student')visitAppDay(); },
+    setSession: function (role, extra) { if(role!=='teacher')sput(K_AUTH,null);sput(K_SESSION, Object.assign({ role: role, at: Date.now() }, extra || {})); if(role==='student')visitAppDay(); },
     endSession: function () { sput(K_SESSION, null); sput(K_AUTH, null); put(K_STUDENT, null); forgetHomeKey(); },
     sessionOk: function () {
       var s = sget(K_SESSION); if (!s) return false;
@@ -110,7 +111,7 @@
       return s.role === 'student' && !!get(K_STUDENT);
     },
     // 선생님이 방금 한 로그인(구글/마이크로소프트) 정보: 관리자 화면 요청에 쓴다. 탭을 닫으면 사라진다.
-    auth: function () { return sget(K_AUTH); },
+    auth: function () { return (sget(K_SESSION)||{}).role==='teacher'?sget(K_AUTH):null; },
     setAuth: function (a) { sput(K_AUTH, a); },
     queue: function () { return get(K_QUEUE) || {}; },
     setQueue: function (q) { put(K_QUEUE, q); },

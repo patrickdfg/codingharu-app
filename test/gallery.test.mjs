@@ -299,6 +299,7 @@ const reward=env(), rc=reward.call, rt={auth:'ok:admin@test.kr'};
 const rs=ok(rc({action:'studentSignup',name:'보상테스트',pin:'9191'})).student;
 ok(rc({action:'approve',...rt,id:rs.id,ok:true}));
 const rl=ok(rc({action:'studentLogin',name:'보상테스트',pin:'9191'})), ra={studentId:rs.id,sid:rl.sid};
+reward.ctx.PropertiesService.getScriptProperties().setProperty('report-profile:'+rs.id,JSON.stringify({grade:'중2'}));
 const balance=()=>ok(rc({action:'pointsBalance',...ra})).points;
 const post=(title,vis='all',desc='')=>ok(rc({action:'galleryPost',...ra,title,vis,desc,url:'https://example.com/'}));
 const review=(id,decision='approve')=>ok(rc({action:'galleryReview',...rt,id,decision}));
@@ -326,3 +327,8 @@ bad(rc({action:'galleryReview',...rt,id:retry.id,decision:'approve'}));assert.eq
 assert.equal(ok(rc({action:'galleryList',...ra})).items.find(i=>i.id===retry.id).status,'대기');
 review(retry.id);review(retry.id);assert.equal(balance(),700);
 console.log('작품 등록 0/최초 승인 100/새 작품별 지급/재승인·옛 연구소 중복 방지/장부 오류 재시도 통과');
+
+pe.ctx.PropertiesService.getScriptProperties().setProperty('report-profile:'+maker.studentId,JSON.stringify({grade:'중1'}));
+pe.ctx.__now+=2*86400000;
+const middleMap=ok(pc({action:'parkourSave',...maker,title:'중학생 맵 기록',day:today(),map}));assert.equal(middleMap.awarded,false);assert.equal(middleMap.points,300);
+console.log('중학생 파쿠르 활동 저장 유지/포인트 제외 및 작품 승인 보상 유지 통과');

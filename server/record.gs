@@ -160,11 +160,13 @@ const ACTIONS_ = {
   pointsAward(req) {
     if (!req.sid) throw new Error('학생으로 로그인해 주세요.');
     checkSid_(req.sid, req.studentId); const student = student_(req.studentId);
+    if (['amount','points','rates','rate','pointRates','pointRate','score'].some(k => Object.prototype.hasOwnProperty.call(req,k))) throw new Error('점수는 서버에서 정합니다. 활동 기록만 전송해 주세요.');
     const kind = String(req.kind || ''), key = String(req.key || '');
     // 옛 연구소 화면의 등록 즉시 지급 요청은 승인 보상으로 통합한다.
     if (kind === 'gallery' && /^lab:[a-z]+-\d{2}$/.test(key)) { let total; withLock_(() => { total = pointsTotal_(String(student[0])); }); return {points:total,awarded:false}; }
     const rateKey = pointsRule_(kind, key);
     if (!rateKey) throw new Error('포인트를 지급할 수 없는 활동입니다.');
+    if (pointsRestricted_(String(student[0]), rateKey)) { let total; withLock_(() => { total = pointsTotal_(String(student[0])); }); return {points:total,awarded:false,reason:'middle-playground-policy'}; }
     let total, awarded = false;
     withLock_(() => {
       const rows = rows_('points'), amount = pointsAmount_(kind, key, rateKey);
@@ -192,6 +194,7 @@ const ACTIONS_ = {
     return { item: item, rate: rate, override: has ? v : null, points: has ? v : rate };
   },
   pointsSetLesson(req) {
+    if (req.sid) throw new Error('학생 로그인에서는 점수 설정을 바꿀 수 없습니다.');
     teacher_(req.auth); const key = String(req.key || '');
     if (!pointsRule_('lesson', key)) throw new Error('완료 점수가 붙지 않는 쪽입니다.');
     withLock_(() => {
@@ -204,6 +207,7 @@ const ACTIONS_ = {
     return ACTIONS_.pointsLesson(req);
   },
   pointsSetRates(req) {
+    if (req.sid) throw new Error('학생 로그인에서는 점수 설정을 바꿀 수 없습니다.');
     teacher_(req.auth);
     const defaults = pointsDefaults_(), rates = {};
     Object.keys(defaults).forEach(k => {
@@ -545,7 +549,7 @@ const ACTIONS_ = {
       const line = [v.id, v.name, wb, run ? '파쿠르 달리기 맵 만들기' : '파쿠르 맵 만들기', run ? 'coding/parkour/' : 'coding/bounceball/', 1, 1, found ? found.row[7] : now, now, '학생 로그인', JSON.stringify({day: day, title: title, map: map})];
       if (found) sheet_('workbooks').getRange(found.index, 1, 1, line.length).setValues([line]);
       else sheet_('workbooks').appendRow(line);
-      if (!rows_('points').some(r => String(r[0]) === v.id && String(r[2]) === 'parkour' && String(r[3]) === pkey)) {
+      if (!pointsRestricted_(v.id, 'parkourMap') && !rows_('points').some(r => String(r[0]) === v.id && String(r[2]) === 'parkour' && String(r[3]) === pkey)) {
         sheet_('points').appendRow([v.id, now, 'parkour', pkey, pointsRates_().parkourMap, pointsText_((run ? '파쿠르 달리기 맵 완주 후 저장 · ' : '파쿠르 맵 완주 후 저장 · ') + title), '자동']);awarded = true;
       }
       total = pointsTotal_(v.id);
@@ -1046,6 +1050,11 @@ function pointsRates_() {
 }
 // 수업별 점수: 속성 POINT_LESSON = {"수업 주소": 점수}. 수업 완료(kind lesson)에만 쓰고, 없으면 묶음 점수(pointsRates_)다. 속성 한 칸이 9KB 라 200개쯤까지 담긴다.
 function pointsLessonMap_() { try { const m = JSON.parse(PropertiesService.getScriptProperties().getProperty('POINT_LESSON') || '{}'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch(e) { return {}; } }
+// 학년은 교사가 저장한 월말 프로필만 사용한다. 학생이 보낸 학년/점수는 쓰지 않는다.
+function pointsRestricted_(studentId, rateKey) {
+  let grade = ''; try { grade = String(JSON.parse(PropertiesService.getScriptProperties().getProperty('report-profile:' + studentId) || '{}').grade || '').replace(/\s/g,''); } catch(e) {}
+  return /^중(?:학교|등)?(?:[1-3](?:학년)?)?$/.test(grade) && ['codingLesson','playground','games','detective','parkourMap'].indexOf(rateKey) >= 0;
+}
 function pointsAmount_(kind, key, rateKey) {
   if (kind === 'lesson') { const v = pointsLessonMap_()[key]; if (Number.isSafeInteger(v) && v >= 0 && v <= 100000) return v; }
   return pointsRates_()[rateKey];

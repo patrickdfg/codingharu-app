@@ -101,3 +101,18 @@ run(`books['6|done:python/high/run/@2']={done:true}`);assert.equal(run(`ACTIONS_
 console.log('서버 지급, 중복 방지, 학생 분리, 교사 인증, 완료 검증, 모든 수업 점수, 로봇 차시별 점수, 수업별 점수, 융합·기본 단원·AI 차시 점수 통과');
 
 assert.equal(run("pointsRule_('lesson','coding/bounceball/')"),0);assert.equal(run("pointsRule_('lesson','coding/bounceball-react/')"),0);
+
+// 개발자 도구에서 점수/학년을 위조해도 서버 설정·교사 프로필만 사용한다.
+run(`props.POINT_RATES=JSON.stringify(pointsDefaults_());books['87|coding-detective-start-v1']={lessons:{c01:{mainSolved:true}}}`);
+for(const field of ['amount','points','rates','rate','pointRates','pointRate','score']){ctx.badField=field;assert.throws(()=>run(`ACTIONS_.pointsAward({sid:'valid',studentId:'87',kind:'problem',key:'detective:c01:main',[badField]:5000})`));}
+assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'87',kind:'problem',key:'detective:c01:main'}).points`),50);
+assert.throws(()=>run(`ACTIONS_.pointsSetRates({auth:'teacher',sid:'valid',rates:pointsDefaults_()})`));
+assert.throws(()=>run(`ACTIONS_.pointsSetLesson({auth:'teacher',sid:'valid',key:'web/l01/',points:5000})`));
+assert.throws(()=>run(`ACTIONS_.pointsSetRates({auth:'student',rates:pointsDefaults_()})`));
+run(`props['report-profile:88']=JSON.stringify({grade:'중학교 2학년'});books['88|coding-typing-v1']={best:{'ko-home':90}};books['88|coding-bebras-original-v1']={done:['p01']};books['88|done:python/normal/']={done:true}`);
+for(const [kind,key] of [['problem','detective:c01:main'],['block','1-1'],['block','games:g1-1'],['lesson','coding/other/']]){ctx.activity={kind,key};assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'88',grade:'초1',...activity}).awarded`),false);}
+assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'88',kind:'typing',key:'typing:ko-home'}).points`),20);
+assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'88',kind:'problem',key:'bebras:p01'}).points`),30);
+assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'88',kind:'lesson',key:'python/normal/'}).points`),130);
+assert.equal(run(`pointsRestricted_('88','parkourMap')`),true);
+console.log('위조 5000점 거부/서버 50점/교사 권한 검증/중학생 허용·차단/위조 학년 무시 통과');

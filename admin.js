@@ -405,6 +405,7 @@
 
   // ---- 점수 기본값 ----
   function rates() {
+    view.append(el('p','중학생은 코딩놀이터에서 타자연습·비버챌린지만 자동 포인트를 받습니다. 정규 수업 완료와 작품 승인 보상은 유지됩니다.','ad-note'));
     var cur = D.pointRates || {}, def = D.pointDefaults || {};
     view.append(el('h1', '점수 기본값'), el('p', '기준: 1차시(50분) 분량에 약 100점. 바꾼 값은 저장한 뒤 새로 들어가는 점수부터 적용되고, 이미 받은 점수는 바뀌지 않아요. 수업 하나만 다르게 하려면 그 수업 쪽 맨 아래 선생님 점수 칸을 써요.', 'ad-note'));
     var inputs = {}, form = el('form');
