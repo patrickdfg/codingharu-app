@@ -262,14 +262,14 @@ const preview=ok(pc({action:'galleryList',...player})).items.find(x=>x.id===shar
 const pub=ok(pc({action:'galleryPublicList'})).items.find(x=>x.id===shared.id);assert.deepEqual(pub.map,mr);assert(!('studentId' in pub));assert(!('ids' in pub));
 assert.equal(ok(pc({action:'parkourSave',...maker,title:'첫 맵',day:today(),map})).awarded,true);
 assert.equal(ok(pc({action:'parkourSave',...maker,title:'같은 날 다른 맵',day:today(),map})).awarded,false);
-assert.equal(ok(pc({action:'parkourSave',...maker,title:'반복',day:today(),map})).points,100);
+assert.equal(ok(pc({action:'parkourSave',...maker,title:'반복',day:today(),map})).points,200);
 bad(pc({action:'parkourSave',...teacher,day:today(),map}),/로그인|기기|학생/);
 bad(pc({action:'parkourSave',...maker,day:'1999-01-01',map}),/날짜/);
 bad(pc({action:'pointsAward',...maker,kind:'parkour',key:today()}),/지급할 수 없는/);
 pe.ctx.__now+=86400000;
 assert.equal(ok(pc({action:'parkourPlay',...player,id:shared.id})).views,2);
 assert.equal(ok(pc({action:'parkourSave',...maker,title:'다음 날',day:today(),map})).awarded,true);
-assert.equal(ok(pc({action:'parkourSave',...maker,title:'다음 날 반복',day:today(),map})).points,200);
+assert.equal(ok(pc({action:'parkourSave',...maker,title:'다음 날 반복',day:today(),map})).points,300);
 pe.ctx.__now-=86400000; // restore the fixture Google token's valid hour before teacher moderation
 ok(pc({action:'galleryReview',...teacher,id:shared.id,decision:'hide'}));
 bad(pc({action:'parkourPlay',...player,id:shared.id}),/열 수 없/);
@@ -293,3 +293,36 @@ bad(qc({action:'galleryEdit',...qa,id:qp.id,process:{question:'가'.repeat(201)}
 assert.equal(ok(qc({action:'galleryList',...qa})).items[0].process.next,'친구 의견을 받아 수정');
 ok(qc({action:'galleryEdit',...qa,id:qp.id,vis:'me'}));ok(qc({action:'galleryEdit',...qa,id:qp.id,process:{}}));assert.deepEqual(ok(qc({action:'galleryList',...qa})).items[0].process,{});
 console.log('탐구 기록 저장/보존/공개 승인/수정 재승인/길이 제한/빈 기록 통과');
+
+// 작품 보상: 등록은 0, 승인 작품마다 100, 재승인/재시도는 0. 실제 기록은 쓰지 않는다.
+const reward=env(), rc=reward.call, rt={auth:'ok:admin@test.kr'};
+const rs=ok(rc({action:'studentSignup',name:'보상테스트',pin:'9191'})).student;
+ok(rc({action:'approve',...rt,id:rs.id,ok:true}));
+const rl=ok(rc({action:'studentLogin',name:'보상테스트',pin:'9191'})), ra={studentId:rs.id,sid:rl.sid};
+const balance=()=>ok(rc({action:'pointsBalance',...ra})).points;
+const post=(title,vis='all',desc='')=>ok(rc({action:'galleryPost',...ra,title,vis,desc,url:'https://example.com/'}));
+const review=(id,decision='approve')=>ok(rc({action:'galleryReview',...rt,id,decision}));
+const rw=post('첫 작품');assert.equal(balance(),0);
+bad(rc({action:'galleryReview',...ra,id:rw.id,decision:'approve'}));assert.equal(balance(),0);
+assert.equal(review(rw.id).amount,100);assert.equal(balance(),100);
+assert.equal(review(rw.id).awarded,false);assert.equal(balance(),100);
+review(rw.id,'hide');assert.equal(review(rw.id).awarded,false);assert.equal(balance(),100);
+ok(rc({action:'galleryEdit',...ra,id:rw.id,title:'고친 작품'}));assert.equal(review(rw.id).awarded,false);assert.equal(balance(),100);
+const rw2=post('두 번째 작품','class');assert.equal(balance(),100);assert.equal(review(rw2.id).amount,100);assert.equal(balance(),200);
+const privateWork=post('개인 작품','me');bad(rc({action:'galleryReview',...rt,id:privateWork.id,decision:'approve'}));assert.equal(balance(),200);
+ok(rc({action:'galleryEdit',...ra,id:privateWork.id,vis:'all'}));review(privateWork.id);assert.equal(balance(),300);
+const lab1=post('연구소 작품','all','[연구소:game-01] 기획');
+assert.equal(ok(rc({action:'pointsAward',...ra,kind:'gallery',key:'lab:game-01'})).awarded,false);assert.equal(balance(),300);
+review(lab1.id);assert.equal(balance(),400);
+assert.equal(ok(rc({action:'pointsAward',...ra,kind:'gallery',key:'lab:game-01'})).awarded,false);assert.equal(balance(),400);
+const lab2=post('같은 연구소 새 작품','all','[연구소:game-01] 새 기획');review(lab2.id);assert.equal(balance(),500);
+const oldLab=post('옛 연구소 작품','all','[연구소:game-02] 예전 제출');
+reward.sheets.get('포인트 내역').appendRow([rs.id,new Date(Date.now()+10),'gallery','lab:game-02',100,'예전 제출 보상','자동']);
+assert.equal(review(oldLab.id).awarded,false);assert.equal(balance(),600);
+const teacherWork=ok(rc({action:'galleryPost',...rt,title:'선생님 예시',vis:'all',url:'https://example.com/'}));assert.equal(review(teacherWork.id).awarded,false);assert.equal(balance(),600);
+const retry=post('장부 오류 후 재시도'), ledger=reward.sheets.get('포인트 내역'), append=ledger.appendRow;let fail=true;
+ledger.appendRow=r=>{if(fail){fail=false;throw Error('테스트 장부 오류');}append(r);};
+bad(rc({action:'galleryReview',...rt,id:retry.id,decision:'approve'}));assert.equal(balance(),600);
+assert.equal(ok(rc({action:'galleryList',...ra})).items.find(i=>i.id===retry.id).status,'대기');
+review(retry.id);review(retry.id);assert.equal(balance(),700);
+console.log('작품 등록 0/최초 승인 100/새 작품별 지급/재승인·옛 연구소 중복 방지/장부 오류 재시도 통과');

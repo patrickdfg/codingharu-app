@@ -161,6 +161,8 @@ const ACTIONS_ = {
     if (!req.sid) throw new Error('학생으로 로그인해 주세요.');
     checkSid_(req.sid, req.studentId); const student = student_(req.studentId);
     const kind = String(req.kind || ''), key = String(req.key || '');
+    // 옛 연구소 화면의 등록 즉시 지급 요청은 승인 보상으로 통합한다.
+    if (kind === 'gallery' && /^lab:[a-z]+-\d{2}$/.test(key)) { let total; withLock_(() => { total = pointsTotal_(String(student[0])); }); return {points:total,awarded:false}; }
     const rateKey = pointsRule_(kind, key);
     if (!rateKey) throw new Error('포인트를 지급할 수 없는 활동입니다.');
     let total, awarded = false;
@@ -604,6 +606,7 @@ const ACTIONS_ = {
   // 선생님: 승인(approve) · 숨김(hide) · 지우기(delete)
   galleryReview(req) {
     teacher_(req.auth);
+    let awarded = false, amount = 0;
     withLock_(() => {
       const f = galleryFind_(req.id);
       if (!f) throw new Error('작품을 찾지 못했어요.');
@@ -611,9 +614,27 @@ const ACTIONS_ = {
       if (req.decision === 'delete') { galleryTrash_(f.row); sh.deleteRow(f.index); return; }
       if (req.decision !== 'approve' && req.decision !== 'hide') throw new Error('알 수 없는 처리입니다.');
       if (String(f.row[8]) === 'me') throw new Error("'나만 보기' 작품은 승인할 수 없어요.");
+      if (req.decision === 'approve' && !String(f.row[1]).startsWith('T:')) {
+        const studentId = String(f.row[1]), key = 'work:' + String(f.row[0]), ledger = rows_('points');
+        let paid = ledger.some(r => String(r[0]) === studentId && String(r[2]) === 'gallery' && String(r[3]) === key);
+        // 예전 연구소 제출 보상을 이미 받은 첫 작품은 이중 지급하지 않는다.
+        const lab = /^\[연구소:([a-z]+-\d{2})\]/.exec(String(f.row[7] || ''));
+        if (!paid && lab) {
+          const legacy = ledger.find(r => String(r[0]) === studentId && String(r[2]) === 'gallery' && String(r[3]) === 'lab:' + lab[1]);
+          if (legacy) {
+            const first = rows_('gallery').filter(r => String(r[1]) === studentId && String(r[7] || '').indexOf('[연구소:' + lab[1] + ']') === 0).sort((a,b) => new Date(a[11]).getTime() - new Date(b[11]).getTime())[0];
+            paid = !!(first && String(first[0]) === String(f.row[0]) && new Date(f.row[11]).getTime() <= new Date(legacy[1]).getTime());
+          }
+        }
+        if (!paid) {
+          amount = pointsRates_().labWork;
+          sheet_('points').appendRow([studentId, new Date(), 'gallery', key, amount, pointsText_('작품 승인 · ' + String(f.row[4])), '자동']);
+          awarded = true;
+        }
+      }
       sh.getRange(f.index, 10).setValue(req.decision === 'approve' ? '승인' : '숨김');
     });
-    return {};
+    return {awarded:awarded, amount:amount};
   },
   // 좋아요(누르면 켜고, 다시 누르면 끔). 승인되어 함께 보는 남의 작품에만.
   galleryLike(req) {

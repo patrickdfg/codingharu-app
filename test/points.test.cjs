@@ -81,9 +81,9 @@ assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'10',kind:'problem
 assert.throws(()=>run(`ACTIONS_.pointsAward({sid:'valid',studentId:'10',kind:'problem',key:'iot:L01a'})`));
 assert.throws(()=>run(`ACTIONS_.pointsAward({sid:'valid',studentId:'10',kind:'problem',key:'iot:../x'})`));
 assert.equal(run(`pointsTotal_('10')`),310);
-// AI 프로젝트 연구소: 완료 체크는 점수 없음, 그 프로젝트로 작품을 올리면 프로젝트마다 100점
+// AI 프로젝트 연구소: 완료 체크/등록 요청은 점수 없음, 작품 승인은 galleryReview에서 지급
 assert.equal(run(`pointsRule_('lesson','project-lab/game-01/')`),0);
-assert.throws(()=>run(`ACTIONS_.pointsAward({sid:'valid',studentId:'10',kind:'gallery',key:'lab:game-01'})`));
+assert.equal(run(`ACTIONS_.pointsAward({sid:'valid',studentId:'10',kind:'gallery',key:'lab:game-01'}).awarded`),false);
 assert.throws(()=>run(`ACTIONS_.pointsAward({sid:'valid',studentId:'11',kind:'typing',key:keys.w1})`));
 assert.throws(()=>run(`ACTIONS_.pointsAward({sid:'valid',studentId:'10',kind:'typing',key:'typing:word:unrecorded01'})`));
 const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);ctx.today=today;
