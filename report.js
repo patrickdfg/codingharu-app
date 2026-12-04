@@ -124,7 +124,7 @@
       if(info.data.done.length)section('이번 달 마무리한 배움',info.data.done.slice(0,12).map(function(x){return x.title;}).concat(info.data.done.length>12?['그 밖에 '+(info.data.done.length-12)+'개']:[]),'');
       var progress=info.data.progress.filter(function(x){return !x.needsReview&&x.done>0;});
       if(progress.length)section('차근차근 배우고 있어요',progress.slice(0,12).map(function(x){return x.title+(x.total?' · '+x.done+'/'+x.total+(x.unit||'항목'):'');}),'');
-      if(works.length){section('이번 달 만든 작품',works.map(function(w){var lines=[w.title];if(w.desc)lines.push(w.desc);var process=w.process||{};[['usage','사용방법·조작법'],['question','탐구한 질문'],['improvement','직접 개선한 점'],['explanation','스스로 설명할 수 있는 부분'],['next','다음 도전']].forEach(function(field){if(process[field[0]])lines.push(field[1]+' · '+String(process[field[0]]).slice(0,200));});return lines.join('\n');}),'');
+      if(works.length){section('이번 달 만든 작품',works.map(function(w){var lines=[w.title];if(w.desc)lines.push(w.desc);var process=w.process||{};[['usage','사용방법·조작법'],['question','기획 의도'],['improvement','직접 개선한 점'],['explanation','스스로 설명할 수 있는 부분'],['next','다음 도전']].forEach(function(field){if(process[field[0]])lines.push(field[1]+' · '+String(process[field[0]]).slice(0,200));});return lines.join('\n');}),'');
         if(/^[a-z]{1,6}\d{0,3}$/.test(info.data.slug||'')){setFont(24,400);text('작품 모아 보기 · codemaru.kr/'+info.data.slug,PAD,24,C.sub,500);y+=42;}
       }
       var typing = (info.data.typing || []).filter(function (r) { return (r.lang === 'ko' || r.lang === 'en') && Number.isFinite(r.speed) && r.speed > 0 && r.speed < 2000 && r.accuracy >= 0 && r.accuracy <= 100; });
