@@ -134,8 +134,8 @@
         var c = el('article', null, 'pf-work'), top = el('div', null, 'pf-work-top');
         top.append(el('span', w.file ? (w.file.ext || '파일').toUpperCase() : (KIND[w.kind] || '웹'), 'pf-pill'), el('small', w.day || ''));
         c.append(top, el('h3', w.title));
-        var process=w.process||{},notes=el('details');notes.appendChild(el('summary','만든 과정과 나의 생각'));
-        [['question','탐구한 질문'],['improvement','직접 개선한 점'],['explanation','스스로 설명할 수 있는 부분'],['next','다음 도전']].forEach(function(field){if(process[field[0]])notes.append(el('b',field[1]),el('p',process[field[0]]));});
+        var process=w.process||{},notes=el('details');notes.appendChild(el('summary','사용방법과 나의 생각'));
+        [['usage','사용방법·조작법'],['question','탐구한 질문'],['improvement','직접 개선한 점'],['explanation','스스로 설명할 수 있는 부분'],['next','다음 도전']].forEach(function(field){if(process[field[0]])notes.append(el('b',field[1]),el('p',process[field[0]]));});
         if(notes.children.length>1)c.appendChild(notes);
         var desc = String(w.desc || '').replace(/^\[연구소:[^\]]+\]\s*/, '');
         if (/^\[연구소:/.test(w.desc || '')) c.appendChild(el('small', 'AI 프로젝트 연구소', 'pf-lab'));

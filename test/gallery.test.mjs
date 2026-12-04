@@ -279,7 +279,7 @@ console.log('파쿠르 공유/썸네일/승인/학생별 일일 조회수/하루
 const qe=env(), qc=qe.call;
 const qs=ok(qc({action:'studentSignup',name:'탐구 학생',pin:'8888'})).student;
 ok(qc({action:'approve',...T,id:qs.id,ok:true}));const ql=ok(qc({action:'studentLogin',name:'탐구 학생',pin:'8888'})),qa={studentId:qs.id,sid:ql.sid};
-const process={question:'속도를 바꾸면 어떻게 될까?',improvement:'속도를 줄이고 다시 시험했다.',explanation:'점수가 올라가는 조건',next:'난이도 선택 추가'};
+const process={usage:'방향키로 움직이고 스페이스로 점프해요.',question:'속도를 바꾸면 어떻게 될까?',improvement:'속도를 줄이고 다시 시험했다.',explanation:'점수가 올라가는 조건',next:'난이도 선택 추가'};
 const qp=ok(qc({action:'galleryPost',...qa,title:'탐구 작품',url:'https://example.test/work',vis:'all',process}));
 assert.deepEqual(ok(qc({action:'galleryList',...qa})).items[0].process,process);
 assert(!ok(qc({action:'galleryPublicList'})).items.some(w=>w.id===qp.id));

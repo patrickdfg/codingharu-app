@@ -484,3 +484,5 @@ curl -s https://patrickdfg.github.io/codingharu-app/version.json
   공개 카드는 접힌 과정 보기로 길이 유지. 실제 Apps Script 배포와 class 입력 화면 동기화 후속, 실학생 기록 수정/발송 없음.
 
 - 2026-12-02 Codex 실제 반영: 기존 Code.gs 관련 구간만 병합하여 버전39 배포, 공개 galleryPublicList에 process 필드 반환 확인. class c06997e4 동기화 46848398549/Pages 46848540615 성공, 공개 version 848137ca98a89557 일치. 학생 등록·수정은 모의 검사, 실학생 작품을 시험용으로 수정/발송하지 않음.
+
+- 2026-12-04 Codex: 작품 과정 JSON에 usage(선택 200자)를 추가하여 등록/기존 작품 수정·공개 카드·포트폴리오·월간 PNG에서 사용방법·조작법 표시. 기존 질문/개선/설명/도전 보존 및 재승인 규칙 유지. 저장/복원/PNG 표시 모의 검사 통과, 서버/입력화면 배포 후속.

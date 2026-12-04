@@ -766,7 +766,7 @@ function galleryProcess_(value) {
   if (value == null || value === '') return {};
   if (typeof value !== 'object' || Array.isArray(value)) throw new Error('탐구 기록을 다시 확인해 주세요.');
   const out = {};
-  ['question','improvement','explanation','next'].forEach(key => {
+  ['usage','question','improvement','explanation','next'].forEach(key => {
     const text = String(value[key] == null ? '' : value[key]).replace(/\r\n?/g,'\n').trim();
     if (text.length > 200) throw new Error('탐구 기록은 항목마다 200자까지 써 주세요.');
     if (text) out[key] = text;
