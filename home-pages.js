@@ -57,13 +57,13 @@
     const h = location.hash.slice(1);
     let page = 'home', anchor = '';
     const m = /^\/([a-z]*)/.exec(h);
-    if (m) page = m[1] || 'home';
+    if (m) { page = m[1] || 'home'; if (page === 'about' && /^\/about\/friends(?:\/|$)/.test(h)) anchor = 'codemaruFriends'; }
     else if (OLD[h]) { page = OLD[h]; anchor = h; }
     else if (h) return; // 본문 바로 가기 같은 다른 주소는 그대로 둔다
     if (!(page in PAGES) || empty[page]) page = 'home';
     root.setAttribute('data-page', page);
     document.querySelectorAll('.home-nav a').forEach(a => {
-      if (a.getAttribute('href') === '#/' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      if (a.getAttribute('href') === '#/' + page + (anchor === 'codemaruFriends' ? '/friends' : '')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     groups.forEach(group => group.classList.toggle('is-current', !!group.querySelector('[aria-current="page"]')));
     document.title = PAGES[page] ? PAGES[page] + ' · 코드마루' : baseTitle;
