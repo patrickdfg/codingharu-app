@@ -94,17 +94,19 @@
     try { var r = indexedDB.open('codingharu', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
       r.onsuccess = function () { try { var d = r.result, tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').delete('hkey'); tx.oncomplete = function () { d.close(); }; } catch (e) {} }; } catch (e) {}
   }
+  function accountChanged() { if (g.dispatchEvent && typeof CustomEvent !== 'undefined') g.dispatchEvent(new CustomEvent('codingharu:account')); }
+  g.addEventListener('storage', function(e) { if (e.key === K_STUDENT) accountChanged(); });
   g.CHRecord = {
     config: config, api: api,
     device: function () { return get(K_TOKEN); },
     setDevice: function (d) { put(K_TOKEN, d); },
     student: function () { return get(K_STUDENT); },
-    setStudent: function (s) { put(K_STUDENT, s); },
+    setStudent: function (s) { put(K_STUDENT, s); accountChanged(); },
     forgetDevice: function () { put(K_TOKEN, null); put(K_STUDENT, null); sput(K_SESSION, null); sput(K_AUTH, null); forgetHomeKey(); },
     // 로그인 상태: role 은 student(이름+번호) · teacher(구글/마이크로소프트) · offline(기록 서버에 못 닿을 때 기록 없이)
     session: function () { return sget(K_SESSION); },
     setSession: function (role, extra) { if(role!=='teacher')sput(K_AUTH,null);sput(K_SESSION, Object.assign({ role: role, at: Date.now() }, extra || {})); if(role==='student')visitAppDay(); },
-    endSession: function () { sput(K_SESSION, null); sput(K_AUTH, null); put(K_STUDENT, null); forgetHomeKey(); },
+    endSession: function () { sput(K_SESSION, null); sput(K_AUTH, null); put(K_STUDENT, null); forgetHomeKey(); accountChanged(); },
     sessionOk: function () {
       var s = sget(K_SESSION); if (!s) return false;
       if (s.role === 'teacher' || s.role === 'offline') return true;

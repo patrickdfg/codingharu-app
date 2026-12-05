@@ -78,7 +78,7 @@ def main():
         page.evaluate('location.hash="/courses"');page.wait_for_function('!document.getElementById("friendsDialog").open&&!document.body.classList.contains("friends-reading")')
         # All brand assets are in the shell cache; public stories work offline.
         page.wait_for_function('navigator.serviceWorker.controller!==null')
-        awaitable='caches.open("codingharu-shell-21").then(c=>c.match(new URL("characters/poses/maru.webp",location.href).href)).then(Boolean)'
+        awaitable='caches.open("codingharu-shell-22").then(c=>c.match(new URL("characters/poses/maru.webp",location.href).href)).then(Boolean)'
         page.wait_for_function('async()=>'+awaitable)
         assert page.evaluate('fetch("v/entry/race/").then(r=>r.status)')==401
         context.set_offline(True);page.goto(base+'/#/about/friends/ep/three-shortcuts');page.reload();page.wait_for_selector('#friendsDialog[open]');assert page.locator('.friends-scene-caption h3').inner_text()=='지도는 있는데 길은 없다?'

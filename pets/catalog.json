@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "leaf-pin",
+      "name": "새싹 핀",
+      "slot": "head",
+      "price": 0,
+      "level": 1,
+      "art": "leaf"
+    },
+    {
+      "id": "star-crown",
+      "name": "반짝 별 왕관",
+      "slot": "head",
+      "price": 150,
+      "level": 1,
+      "art": "crown"
+    },
+    {
+      "id": "explorer-cap",
+      "name": "숲 탐험 모자",
+      "slot": "head",
+      "price": 200,
+      "level": 1,
+      "art": "cap"
+    },
+    {
+      "id": "moon-hat",
+      "name": "달빛 마법 모자",
+      "slot": "head",
+      "price": 300,
+      "level": 1,
+      "art": "wizard"
+    },
+    {
+      "id": "mint-scarf",
+      "name": "민트 목도리",
+      "slot": "outfit",
+      "price": 0,
+      "level": 1,
+      "art": "scarf"
+    },
+    {
+      "id": "berry-bow",
+      "name": "딸기 리본",
+      "slot": "outfit",
+      "price": 120,
+      "level": 1,
+      "art": "bow"
+    },
+    {
+      "id": "rainbow-cape",
+      "name": "무지개 망토",
+      "slot": "outfit",
+      "price": 250,
+      "level": 1,
+      "art": "cape"
+    },
+    {
+      "id": "star-wand",
+      "name": "별빛 지팡이",
+      "slot": "hand",
+      "price": 180,
+      "level": 1,
+      "art": "wand"
+    },
+    {
+      "id": "flower-bunch",
+      "name": "작은 꽃다발",
+      "slot": "hand",
+      "price": 100,
+      "level": 1,
+      "art": "flowers"
+    },
+    {
+      "id": "forest-room",
+      "name": "반짝숲 쉼터",
+      "slot": "background",
+      "price": 0,
+      "level": 1,
+      "art": "forest"
+    },
+    {
+      "id": "sunset-room",
+      "name": "노을 언덕",
+      "slot": "background",
+      "price": 180,
+      "level": 1,
+      "art": "sunset"
+    },
+    {
+      "id": "star-room",
+      "name": "별빛 밤하늘",
+      "slot": "background",
+      "price": 250,
+      "level": 1,
+      "art": "night"
+    },
+    {
+      "id": "cloud-room",
+      "name": "몽실 구름섬",
+      "slot": "background",
+      "price": 0,
+      "level": 3,
+      "art": "cloud"
+    }
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "count": 0,
+      "name": "처음 만난 친구",
+      "action": "인사하기",
+      "pose": 1
+    },
+    {
+      "level": 2,
+      "count": 5,
+      "name": "호기심 친구",
+      "action": "함께 도전!",
+      "pose": 2
+    },
+    {
+      "level": 3,
+      "count": 15,
+      "name": "반짝이는 친구",
+      "action": "꿈 이야기",
+      "pose": 5
+    },
+    {
+      "level": 4,
+      "count": 30,
+      "name": "든든한 단짝",
+      "action": "친구들과 찰칵",
+      "pose": 7
+    }
+  ],
+  "badges": [
+    {
+      "id": "cos3",
+      "name": "COS 3급",
+      "short": "COS · 3",
+      "color": "#91bda1"
+    },
+    {
+      "id": "cos2",
+      "name": "COS 2급",
+      "short": "COS · 2",
+      "color": "#81accb"
+    },
+    {
+      "id": "cos1",
+      "name": "COS 1급",
+      "short": "COS · 1",
+      "color": "#b09ad0"
+    },
+    {
+      "id": "cospro3",
+      "name": "COS Pro 3급",
+      "short": "PRO · 3",
+      "color": "#e1ae79"
+    },
+    {
+      "id": "cospro2",
+      "name": "COS Pro 2급",
+      "short": "PRO · 2",
+      "color": "#d695a8"
+    },
+    {
+      "id": "ctaa2",
+      "name": "CTAA 2급",
+      "short": "CTAA · 2",
+      "color": "#80bdbb"
+    },
+    {
+      "id": "ctaa1",
+      "name": "CTAA 1급",
+      "short": "CTAA · 1",
+      "color": "#c2a35c"
+    }
+  ]
+}

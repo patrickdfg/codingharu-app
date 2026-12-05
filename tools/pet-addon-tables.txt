@@ -1,0 +1,10 @@
+function petAddonSheet_(key) {
+  const config = {pets:['코드마루 펫',['학생 번호','펫(JSON)','저장 시각']],petBadges:['자격증 훈장',['학생 번호','훈장 ID','취득일','등록 선생님','수정 시각']]};
+  const spec = config[key]; if(!spec)throw Error('잘못된 펫 기록입니다.');
+  const ss=SpreadsheetApp.getActive();let sh=ss.getSheetByName(spec[0]);
+  if(!sh){sh=ss.insertSheet(spec[0]);sh.appendRow(spec[1]);sh.setFrozenRows(1);}return sh;
+}
+function petAddonRows_(key) {
+  const sh=petAddonSheet_(key),width=key==='pets'?3:5;
+  return sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getValues():[];
+}

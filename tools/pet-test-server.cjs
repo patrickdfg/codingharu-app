@@ -1,0 +1,8 @@
+/* Loopback-only fixture using the actual Apps Script pet actions. No real accounts. */
+const fs=require('fs'),vm=require('vm'),http=require('http');const ctx=vm.createContext({Date,JSON,Number,String,Array,Object,Error,Math,Set});vm.runInContext(fs.readFileSync('server/record.gs','utf8'),ctx);vm.runInContext(`
+var db={points:[['1',new Date(),'teacher','fixture-balance',600,'','']],pets:[],petBadges:[],workbooks:[]};
+auth_=r=>{checkSid_(r.sid,r.studentId);return {email:'모의 학생'};};findWorkbook_=(id,key)=>{const i=db.workbooks.findIndex(r=>r[0]===id&&r[2]===key);return i<0?null:{index:i+2,row:db.workbooks[i]};};
+checkSid_=(sid,id)=>{if(sid!==id+'.test.sig')throw Error('인증');};student_=id=>{if(!['1','2'].includes(String(id)))throw Error('없는 학생');return [String(id),'모의 학생'];};
+rows_=k=>db[k]||[];sheet_=k=>({appendRow:r=>db[k].push(r),getRange:(row)=>({setValues:values=>{db[k][row-2]=values[0];}}),deleteRow:row=>db[k].splice(row-2,1)});withLock_=fn=>fn();teacher_=auth=>{if(auth!=='test-teacher')throw Error('권한');return {email:'teacher@example.test'};};Utilities={formatDate:()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10)};
+`,ctx);
+http.createServer((req,res)=>{let body='';req.on('data',d=>body+=d);req.on('end',()=>{let out;try{const x=JSON.parse(body);ctx.input=x;if(x.compat&&/^pet/.test(x.action))throw Error('알 수 없는 요청입니다.');if(x.action==='visit')out={};else if(x.action==='studentLogin')out={student:{id:'1',name:'모의 학생'},sid:'1.test.sig'};else out=vm.runInContext('ACTIONS_[input.action](input)',ctx);out={ok:true,...out};}catch(e){out={ok:false,error:e.message};}res.setHeader('Content-Type','application/json');res.end(JSON.stringify(out));});}).listen(0,'127.0.0.1',function(){console.log(this.address().port);});

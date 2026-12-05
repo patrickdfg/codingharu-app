@@ -6,9 +6,9 @@
 importScripts('core.js');
 
 var BASE = new URL('./', self.location.href);
-var SHELL_CACHE = 'codingharu-shell-21';
+var SHELL_CACHE = 'codingharu-shell-22';
 var SHELL = ['./', 'index.html', 'core.js', 'inject.js', 'record.js', 'report.js', 'login.html', 'record-config.json', 'manifest.webmanifest',
-  'learning.js',
+  'learning.js', 'pets.html', 'pets.js', 'pets.css', 'pet-kit.js', 'pet-companion.js', 'pet-badges-admin.js', 'pets/catalog.json',
   'home-friends.css', 'home-friends.js', 'characters/cast.json', 'characters/episodes.json', 'characters/poses.json', 'characters/world.webp', 'characters/friends.webp', 'characters/maru.webp', 'characters/poses/maru.webp', 'characters/nuri.webp', 'characters/poses/nuri.webp', 'characters/tori.webp', 'characters/poses/tori.webp', 'characters/lumi.webp', 'characters/poses/lumi.webp', 'characters/coco.webp', 'characters/poses/coco.webp', 'characters/mongi.webp', 'characters/poses/mongi.webp',
   'home.css', 'home-extra.css', 'home-prove.css', 'home-pages.css', 'home-pages.js', 'home.js', 'home-prove.js', 'home-gallery.js', 'home-scene.js', 'level-test.html', 'level-test.js', 'vendor/three/three.module.min.js', 'vendor/three/three.core.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon-180.png'];

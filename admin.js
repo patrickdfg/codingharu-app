@@ -87,7 +87,7 @@
   // ---- 로그인 확인과 불러오기 ----
   async function load(silent) {
     if (!silent) view.innerHTML = '<p class="ad-note">학생 기록을 불러오는 중…</p>';
-    try { D = await api('admin'); }
+    try { D = await api('admin'); D.workbooks = D.workbooks.filter(w => w.workbook !== 'codemaru-pet-v1'); }
     catch (err) {
       if (/로그인|만료|선생님 목록|권한/.test(err.message || '')) return needLogin(err.message);
       view.innerHTML = ''; view.appendChild(el('p', '불러오지 못했어요: ' + err.message, 'ad-note')); return;
@@ -229,6 +229,7 @@
         }, function (err) { savedReports.textContent = err.message; });
       }));
       right.appendChild(savedReports);
+      if (window.CHPetBadges && !s.pending) CHPetBadges.mount(right, s, api);
       var give = el('form', null, 'ad-tools'), amt = el('input'), why = el('input'), go = btn('포인트 반영', 'small'); go.type = 'submit';
       amt.type = 'number'; amt.placeholder = '+지급 / -차감'; amt.required = true; amt.style.width = '130px'; why.placeholder = '이유'; why.required = true; why.maxLength = 120;
       give.append(amt, why, go);

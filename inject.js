@@ -269,6 +269,7 @@
     var stEl = tag.querySelector('.st');
     function status(m) { if (stEl) stEl.textContent = m; var wb = window.CodingHaruWorkbook; if (wb && m) wb.setStatus(m); }
     if (stu && sess && sess.role === 'student') {
+      var petScript = document.createElement('script'); petScript.src = CHRecord.base + 'pet-companion.js'; document.head.appendChild(petScript);
       var points = document.createElement('strong'); points.textContent = '포인트 확인 중'; points.style.cssText = 'color:#23415b;padding:0 6px;font:700 14px sans-serif';
       tag.insertBefore(points, tag.querySelector('button'));
       var lastP = null;   // 라벨이 위로 올라가 아래에서는 안 보이므로, 점수가 오르면 아래 가운데에 잠깐 알려 준다
