@@ -45,7 +45,7 @@
  }
  function student(){const s=window.CHRecord?.session(),u=window.CHRecord?.student();return s?.role==='student'&&s.sid&&u&&String(s.sid).split('.')[0]===String(u.id)?u:null;}
  let compatibility=false,publicCatalog;
- const raw=(action,data)=>CHRecord.api(action,data,{timeoutMs:20000}).catch(e=>{e.message=String(e.message).replace(/펫/g,'친구');throw e;});
+ const raw=(action,data)=>CHRecord.api(action,data,{timeoutMs:20000}).catch(e=>{e.message=String(e.message).replace(/펫이/g,'친구가').replace(/펫을/g,'친구를').replace(/펫으로/g,'친구로').replace(/펫/g,'친구');throw e;});
  async function compatGet(id){
   if(!publicCatalog){const r=await fetch(base+'pets/catalog.json');if(!r.ok)throw Error('친구 꾸미기를 불러오지 못했어요.');publicCatalog=await r.json();}
   const [record,balance]=await Promise.all([raw('load',{studentId:id,workbook:'codemaru-pet-v1'}),raw('pointsBalance',{studentId:id})]);
@@ -61,7 +61,7 @@
    try{out=await raw(action,payload);compatibility=false;}catch(e){if(!/알 수 없는 요청/.test(e.message))throw e;compatibility=true;out=await compatGet(u.id);}
   }else if(compatibility){
    if(action!=='petSave')throw Error('포인트 상점은 곧 열려요. 무료 옷장부터 즐겨 주세요.');
-   const latest=await compatGet(u.id);if(latest.pet.revision!==data.revision)throw Error('다른 화면에서 친구이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.');
+   const latest=await compatGet(u.id);if(latest.pet.revision!==data.revision)throw Error('다른 화면에서 친구가 바뀌었어요. 다시 불러온 뒤 저장해 주세요.');
    if(student()?.id!==u.id||CHRecord.session()?.sid!==sid)throw Error('계정이 바뀌었어요. 다시 열어 주세요.');
    const pet=data.pet;if(!chars.some(c=>c.id===pet.character)||!pet.nickname?.trim()||Array.from(pet.nickname.trim()).length>12||/[<>\x00-\x1f]/.test(pet.nickname))throw Error('친구와 1~12글자의 별명을 확인해 주세요.');
    const equipped={};['head','outfit','hand','background'].forEach(slot=>{const key=pet.equipped?.[slot]||'';if(key&&!latest.catalog.items.some(x=>x.id===key&&x.slot===slot&&latest.owned.includes(key)))throw Error('무료 옷장의 아이템을 골라 주세요.');equipped[slot]=key;});
