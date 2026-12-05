@@ -43,6 +43,7 @@
 ```sh
 node test/pets.test.cjs
 PET_TEST_ADDON=1 node test/pets.test.cjs
+node test/pet-addon-integration.test.cjs
 node test/points.test.cjs
 node test/member-delete.test.cjs
 node test/record-auth.test.cjs
