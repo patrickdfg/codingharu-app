@@ -32,7 +32,11 @@
     }
     const snapshot = thumbnails[item.id], source = [item.url || '', item.file?.ext || '', item.at || 0].join('|');
     const scratch = !item.file && kind === 'scratch' && String(item.url).match(/^https:\/\/scratch\.mit\.edu\/projects\/(\d+)(?:\/|$)/i);
-    if (snapshot?.source === source && /^[a-f0-9]{12}-[a-f0-9]{12}\.jpg$/.test(snapshot.file)) {
+    const entry = !item.file && entryUrl(item.url).match(/\/project\/([a-f0-9]{24})$/i);
+    if (entry) {
+      const image=document.createElement('img');image.alt=item.title+' 엔트리 대표 이미지';image.loading='lazy';image.referrerPolicy='no-referrer';image.style.objectFit='contain';
+      image.src='https://playentry.org/uploads/thumb/'+entry[1].slice(0,4)+'/'+entry[1]+'.png';image.onerror=()=>image.remove();cover.append(image);
+    } else if (snapshot?.source === source && /^[a-f0-9]{12}-[a-f0-9]{12}\.jpg$/.test(snapshot.file)) {
       const image = document.createElement('img'); image.alt = ''; image.loading = 'lazy'; image.className = 'gallery-snapshot';
       image.src = 'gallery-thumbnails/' + snapshot.file; image.onerror = () => image.remove(); cover.append(image);
     } else if (scratch) {
