@@ -15,6 +15,9 @@
     if (!data.ok) throw new Error(data.error);
     return data;
   }
+  function entryUrl(value) {
+    try{const u=new URL(value);if(u.protocol!=='https:'||!['playentry.org','www.playentry.org'].includes(u.hostname)||u.username||u.password)return '';const id=u.pathname.match(/^\/(?:project|iframe|ws)\/([a-f0-9]{24})(?:\/|$)/i);return id?'https://playentry.org/project/'+id[1]:u.href;}catch{return '';}
+  }
   function card(item) {
     if (item.kind === 'desktop') return document.getElementById('publicGalleryPrograms').content.firstElementChild.cloneNode(true);
     const article = el('article'); article.className = 'gallery-card';
@@ -53,7 +56,7 @@
     } else if (item.file && !/^https:\/\//i.test(item.url)) {
       body.append(el('p', '엔트리·스크래치 공유 링크를 등록하면 바로 실행할 수 있어요.'));
     } else if (/^https:\/\//i.test(item.url)) {
-      const link = el('a', '작품 실행하기 ▶'); link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      const link = el('a', '작품 실행하기 ▶'); link.href = entryUrl(item.url) || item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
       link.className = 'gallery-open'; body.append(link);
     }
     return article;
