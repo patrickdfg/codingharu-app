@@ -90,7 +90,7 @@
 <header class="home-header">
   <a class="home-brand" href="#/" aria-label="코드마루 첫 화면"><span class="brand-symbol" aria-hidden="true">m<span>✦</span></span><span>코드마루<small>CODING & AI LAB</small></span></a>
   <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="publicNavigation">메뉴 <span aria-hidden="true">☰</span></button>
-  <nav class="home-nav" id="publicNavigation" aria-label="사이트 안내"><details class="nav-group" data-category="academy"><summary>학원 소개</summary><div class="nav-submenu"><a href="#/about">학원 소개</a><a href="#/about/friends">코드마루 친구들</a><a href="pets.html">내 친구 · 꾸미기</a><a href="#/learning">수업 방식</a><a href="#/growth">성장 방향</a><a href="#/news" hidden>학원 소식</a></div></details><details class="nav-group" data-category="courses"><summary>교육과정</summary><div class="nav-submenu"><a href="#/courses">교육과정 안내</a><a href="#/ai">AI 탐구</a><a href="#/projects">프로젝트</a><a href="#/certificates">COS · COS Pro</a><a href="roadmap.html">5단계 로드맵</a><a href="plan.html">6년 교육 계획</a></div></details><details class="nav-group" data-category="students"><summary>학생 활동</summary><div class="nav-submenu"><a href="#/works">작품 갤러리</a><a href="#/inquiry">탐구 기록</a><a href="#/results" hidden>수상·자격 실적</a></div></details><details class="nav-group" data-category="admission"><summary>입학 상담</summary><div class="nav-submenu"><a href="#/admission">수강 안내·상담</a><a href="level-test.html">무료 레벨 테스트</a></div></details><div class="home-account"><button class="nav-login" data-auth="login" type="button">로그인</button><button class="nav-join" data-auth="join" type="button">회원가입 <span aria-hidden="true">↗</span></button></div></nav>
+  <nav class="home-nav" id="publicNavigation" aria-label="사이트 안내"><details class="nav-group" data-category="academy"><summary>학원 소개</summary><div class="nav-submenu"><a href="#/about">학원 소개</a><a href="#/about/friends">코드마루 친구들</a><a href="pets.html">내 친구 · 꾸미기</a><a href="#/learning">수업 방식</a><a href="#/growth">성장 방향</a><a href="#/news" hidden>학원 소식</a></div></details><details class="nav-group" data-category="courses"><summary>교육과정</summary><div class="nav-submenu"><a href="#/courses">교육과정 안내</a><a href="#/ai">AI 탐구</a><a href="#/projects">프로젝트</a><a href="#/certificates">COS · COS Pro</a><a href="roadmap.html">5단계 로드맵</a><a href="plan.html">6년 교육 계획</a></div></details><details class="nav-group" data-category="students"><summary>학생 활동</summary><div class="nav-submenu"><a href="?next=v/thinking/blocks/">생각 블록 실험실 · 시범</a><a href="#/works">작품 갤러리</a><a href="#/inquiry">탐구 기록</a><a href="#/results" hidden>수상·자격 실적</a></div></details><details class="nav-group" data-category="admission"><summary>입학 상담</summary><div class="nav-submenu"><a href="#/admission">수강 안내·상담</a><a href="level-test.html">무료 레벨 테스트</a></div></details><div class="home-account"><button class="nav-login" data-auth="login" type="button">로그인</button><button class="nav-join" data-auth="join" type="button">회원가입 <span aria-hidden="true">↗</span></button></div></nav>
 </header>
 <main id="landing" class="home-main">
   <section data-page="home" class="home-hero" aria-labelledby="heroTitle">
@@ -715,7 +715,7 @@
     }
     var s = CHRecord.session();
     if (mode !== 'join' && s && CHRecord.sessionOk()) {
-      if (s.role === 'teacher') { me = { email: s.email }; showAdmin(); return; }
+      if (s.role === 'teacher') { if (next === 'v/thinking/blocks/' && keyOk) { await swReady; goLessons(); return; } me = { email: s.email }; showAdmin(); return; }
       if (s.role === 'student' && next === 'pets.html') { goLessons(); return; }
       if (keyOk) { await swReady; goLessons(); return; }
       if (s.role === 'student') { if (await homeIn()) return; askClassPass(); return; }
@@ -740,6 +740,7 @@
     if (activeSession && activeSession.role === 'teacher' && CHRecord.auth()) {
       me = { email: activeSession.email };   // 선생님이 첫 화면에 오면 그대로 보여 주고, 「선생님 관리」를 누르면 관리자 페이지로 간다
       updateAccountNavigation();
+      if (autoEntry && next === 'v/thinking/blocks/' && keyOk) { await swReady; goLessons(); return; }
       if (autoEntry) showAdmin();
       return;
     }
