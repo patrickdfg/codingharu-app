@@ -6,7 +6,7 @@
 importScripts('core.js');
 
 var BASE = new URL('./', self.location.href);
-var SHELL_CACHE = 'codingharu-shell-22';
+var SHELL_CACHE = 'codingharu-shell-23';
 var SHELL = ['./', 'index.html', 'core.js', 'inject.js', 'record.js', 'report.js', 'login.html', 'record-config.json', 'manifest.webmanifest',
   'learning.js', 'pets.html', 'pets.js', 'pets.css', 'pet-kit.js', 'pet-companion.js', 'pet-badges-admin.js', 'pets/catalog.json',
   'home-friends.css', 'home-friends.js', 'characters/cast.json', 'characters/episodes.json', 'characters/poses.json', 'characters/world.webp', 'characters/friends.webp', 'characters/maru.webp', 'characters/poses/maru.webp', 'characters/nuri.webp', 'characters/poses/nuri.webp', 'characters/tori.webp', 'characters/poses/tori.webp', 'characters/lumi.webp', 'characters/poses/lumi.webp', 'characters/coco.webp', 'characters/poses/coco.webp', 'characters/mongi.webp', 'characters/poses/mongi.webp',
