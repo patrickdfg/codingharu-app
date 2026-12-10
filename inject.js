@@ -208,7 +208,80 @@
           save.onclick = function () { var n = Number(inp.value); if (inp.value === '' || !Number.isInteger(n) || n < 0 || n > 100000) { msg.textContent = '0~100000 사이의 정수로 써 주세요.'; return; } send(n); };
           reset.onclick = function () { send(null); };
         }
-        CHRecord.api('pointsLesson', {auth: CHRecord.auth(), key: key}).then(function (out) { render(out); (document.body || document.documentElement).appendChild(box); }, function () {});
+
+        // 공통 선생님 완료 관리: 기록 서버가 확인한 학생만 표시하고, 변경된 학생만 저장한다.
+        function addTeacherCompletion(out) {
+          if (!out.item || document.getElementById('ch-teacher-done')) return;
+          var openBtn = document.createElement('button'); openBtn.id = 'ch-teacher-done'; openBtn.type = 'button';
+          openBtn.textContent = '학생 완료 관리'; tag.appendChild(openBtn);
+          var css = document.createElement('style'); css.setAttribute('data-ch-app', '');
+          css.textContent = '#ch-teacher-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;padding:20px;border:1px solid #dae1ed;border-radius:16px;background:#fff;color:#14213d;font:15px/1.5 sans-serif}#ch-teacher-dialog::backdrop{background:#0f172a88}#ch-teacher-dialog h2{font-size:21px;margin:0 0 6px}#ch-teacher-dialog p{margin:8px 0}#ch-teacher-dialog .td-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#ch-teacher-dialog button,#ch-teacher-dialog select{font:inherit;border:1px solid #c9d8f2;border-radius:9px;background:#fff;color:#14213d;padding:7px 11px;cursor:pointer}#ch-teacher-dialog button[data-save]{background:#0056d2;color:#fff;font-weight:700}#ch-teacher-dialog button:disabled{opacity:.5;cursor:default}#ch-teacher-dialog .td-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px;max-height:44vh;overflow:auto;margin:12px 0}#ch-teacher-dialog label{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #dae1ed;border-radius:9px;background:#fff}#ch-teacher-dialog label:has(input:checked){background:#edf4ff;border-color:#0056d2}#ch-teacher-dialog input{width:20px;height:20px;flex:none}#ch-teacher-dialog small{display:block;color:#5b6b8a}#ch-teacher-dialog .td-status{min-height:1.5em;white-space:pre-wrap}@media print{#ch-teacher-dialog,#ch-teacher-done{display:none!important}}';
+          document.head.appendChild(css);
+          var dlg = document.createElement('dialog'); dlg.id = 'ch-teacher-dialog'; dlg.setAttribute('data-ch-app', '');
+          dlg.innerHTML = '<h2>학생 완료 관리</h2><p data-title></p><p data-policy></p><div class="td-tools"><select aria-label="반 선택"><option value="">모든 반</option></select><button type="button" data-all>보이는 학생 완료</button><button type="button" data-none>보이는 학생 취소</button></div><div class="td-list"></div><p class="td-status" role="status" aria-live="polite"></p><div class="td-tools"><button type="button" data-save disabled>변경 저장</button><button type="button" data-close>닫기</button></div>';
+          document.body.appendChild(dlg);
+          var q = function(s) { return dlg.querySelector(s); }, list = q('.td-list'), groups = q('select'), msg = q('.td-status'), save = q('[data-save]');
+          var students = [], legacy = false, busy = false;
+          var title = document.title.replace(/\s*·\s*(?:코드마루|코딩하루)\s*$/, '');
+          q('[data-title]').textContent = title;
+          function api(action, data) { return CHRecord.api(action, Object.assign({ auth: CHRecord.auth(), key: key }, data || {})); }
+          function visible() { return students.filter(function(s) { return !groups.value || s.group === groups.value; }); }
+          function changed() { return students.filter(function(s) { return !s.locked && s.on !== s.done; }); }
+          function update() { save.disabled = busy || !changed().length; msg.textContent = '완료 ' + students.filter(function(s){return s.on;}).length + '명 · 변경 ' + changed().length + '명'; }
+          function paint() {
+            list.replaceChildren();
+            visible().forEach(function(s) {
+              var lab = document.createElement('label'), cb = document.createElement('input'), span = document.createElement('span'), sub = document.createElement('small');
+              cb.type = 'checkbox'; cb.checked = s.on; cb.disabled = busy || s.locked;
+              cb.onchange = function() { s.on = cb.checked; update(); };
+              span.textContent = s.name; sub.textContent = (s.group || '반 없음') + (s.locked ? ' · 완료 기록 보호' : ''); span.appendChild(sub);
+              lab.append(cb, span); list.appendChild(lab);
+            });
+            q('[data-all]').disabled = q('[data-none]').disabled = groups.disabled = busy;
+            update();
+          }
+          async function load() {
+            busy = true; students = []; paint(); msg.textContent = '학생 목록을 불러오는 중…';
+            try {
+              var data;
+              try { data = await api('teacherLessonStatus'); legacy = false; }
+              catch(e) {
+                if (!/알 수 없는 요청/.test(e.message) || /\/@/.test(key)) throw e;
+                var old = await api('admin'); legacy = true;
+                var done = new Set(old.workbooks.filter(function(w){return w.workbook === 'done:' + key && w.done > 0;}).map(function(w){return String(w.studentId);}));
+                data = { students: old.students.filter(function(s){return !s.pending && s.status !== '휴원';}).map(function(s){return {id:String(s.id),name:s.name,group:s.group,done:done.has(String(s.id)),locked:done.has(String(s.id))};}), points: out.points };
+              }
+              students = data.students.map(function(s){return Object.assign({},s,{on:s.done});});
+              var keep = groups.value; groups.replaceChildren(new Option('모든 반',''));
+              Array.from(new Set(students.map(function(s){return s.group;}).filter(Boolean))).sort().forEach(function(g){groups.add(new Option(g,g,false,g===keep));});
+              q('[data-policy]').textContent = '수업 완료 시 ' + data.points + '점 · 중복 지급 없음. ' + (legacy ? '현재 기록 서버에서는 기존 완료 기록 취소가 제한됩니다.' : '관리자가 체크한 완료만 취소할 수 있으며 지급된 포인트는 유지됩니다.');
+              return true;
+            } catch(e) { msg.textContent = e.message || '학생 목록을 불러오지 못했어요.'; return false; }
+            finally { busy = false; if (students.length) paint(); else { save.disabled = true; q('[data-all]').disabled = q('[data-none]').disabled = true; } }
+          }
+          groups.onchange = paint;
+          q('[data-all]').onclick = function(){visible().forEach(function(s){if(!s.locked)s.on=true;});paint();};
+          q('[data-none]').onclick = function(){visible().forEach(function(s){if(!s.locked)s.on=false;});paint();};
+          q('[data-close]').onclick = function(){if(!busy)dlg.close();};
+          dlg.addEventListener('cancel', function(e){if(busy)e.preventDefault();});
+          save.onclick = async function(){
+            var changes = changed(); if (busy || !changes.length) return;
+            if (!confirm('학생 ' + changes.length + '명의 완료 변경을 저장할까요?')) return;
+            busy = true; paint(); msg.textContent = '저장하는 중…';
+            var saved = 0, skipped = 0, points = 0;
+            try {
+              if (legacy) {
+                for (var j=0;j<changes.length;j++) { var s=changes[j]; var o=await api('pastDone',{studentId:s.id,withPoints:true,items:[{key:key,title:title,done:s.on}]});saved+=o.saved||0;skipped+=o.skipped||0;points+=o.points||0; }
+              } else {
+                for (var j=0;j<changes.length;j+=80) { var o=await api('teacherLessonCheck',{title:title,checks:changes.slice(j,j+80).map(function(s){return {studentId:s.id,done:s.on};})});saved+=o.saved||0;skipped+=o.skipped||0;points+=o.points||0; }
+              }
+              if(await load())msg.textContent='저장 완료 '+saved+'명 · 포인트 '+points+'점'+(skipped?' · 변경하지 않음 '+skipped+'명':'');
+            } catch(e) { await load(); msg.textContent='저장 '+saved+'명 후 오류: '+(e.message||'저장하지 못했어요.'); }
+            finally { busy=false;save.disabled=!changed().length; }
+          };
+          openBtn.onclick = function(){if(!dlg.open){dlg.showModal();load();}};
+        }
+        CHRecord.api('pointsLesson', {auth: CHRecord.auth(), key: key}).then(function (out) { render(out); addTeacherCompletion(out); (document.body || document.documentElement).appendChild(box); }, function () {});
       })();
     } else if (stu && sess && sess.role === 'student') {
       tag.innerHTML = '<span></span><span class="st"></span><button type="button">로그아웃</button>';
