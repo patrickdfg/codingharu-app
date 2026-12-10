@@ -1,7 +1,7 @@
 name: 교안 동기화
 
 # class(비공개) main 의 최신 교안을 비밀번호로 잠가 이 저장소에 올린다.
-# 2026-12-10: 검증한 EntryJS를 교안과 함께 배포한다.
+# 2026-12-10: 엔트리 구분선 양방향 조절과 정답 효과음을 반영한다.
 # 필요한 저장소 비밀값(Settings → Secrets and variables → Actions)
 #   CLASS_READ_TOKEN : class 저장소만, Contents 읽기 전용인 fine-grained 토큰
 #   SITE_PASS        : 학생이 입력할 비밀번호 (10자 이상)
