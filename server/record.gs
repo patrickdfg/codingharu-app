@@ -1721,3 +1721,64 @@ Object.assign(ACTIONS_, {
   }
 });
 
+
+
+// 교안 페이지 공통 선생님 완료 관리: 학생 본인 기록은 보호하고 기존 수업 포인트 장부를 그대로 사용한다.
+function teacherLessonKey_(req) {
+  if (req.sid) throw new Error('학생 로그인에서는 완료 관리를 할 수 없어요.');
+  const key = String(req.key || '');
+  if (key.length > 300 || key.indexOf('..') >= 0 || !(/^[a-z0-9][a-z0-9._/-]*\/$/i.test(key) || /^python\/high\/run\/@[1-6]$/.test(key)) || !pointsRule_('lesson', key)) throw new Error('완료 점수가 붙는 수업 주소를 골라 주세요.');
+  return key;
+}
+Object.assign(ACTIONS_, {
+  teacherLessonStatus(req) {
+    teacher_(req.auth);
+    const key = teacherLessonKey_(req), states = new Map();
+    rows_('workbooks').forEach(r => { if (String(r[2]) === 'done:' + key) states.set(String(r[0]), lessonJson_(r[10])); });
+    const students = rows_('students').filter(r => r[0] !== '' && r[1] !== '' && !pending_(r) && !resting_(r)).map(r => {
+      const id = String(r[0]), st = states.get(id) || {};
+      return { id, name: String(r[1]), group: String(r[3] || '').trim(), done: st.done === true, locked: st.done === true && st.by !== 'teacher' && !st.past };
+    });
+    return { students, points: pointsAmount_('lesson', key, pointsRule_('lesson', key)) };
+  },
+  teacherLessonCheck(req) {
+    const teacher = teacher_(req.auth), key = teacherLessonKey_(req);
+    const checks = Array.isArray(req.checks) ? req.checks : [];
+    if (!checks.length || checks.length > 80 || checks.some(c => !c || typeof c.done !== 'boolean' || !String(c.studentId || ''))) throw new Error('체크할 학생을 1~80명 골라 주세요.');
+    const unique = new Map(checks.map(c => [String(c.studentId), c.done]));
+    const people = Array.from(unique, ([id, done]) => { const s = student_(id); if (resting_(s)) throw new Error('휴원 중인 학생은 체크할 수 없어요.'); return { s, done }; });
+    const title = String(req.title || '').replace(/\s+/g, ' ').trim().slice(0, 150) || key;
+    const now = new Date(), ts = now.getTime();
+    let saved = 0, skipped = 0, points = 0;
+    withLock_(() => {
+      const sh = sheet_('workbooks'), last = sh.getLastRow();
+      const data = last > 1 ? sh.getRange(2, 1, last - 1, 11).getValues() : [];
+      const at = new Map(data.map((r, i) => [String(r[0]) + '|' + String(r[2]), { row: i + 2, data: r }]));
+      const paid = new Set(rows_('points').filter(r => String(r[2]) === 'lesson' && String(r[3]) === key).map(r => String(r[0])));
+      const amount = pointsAmount_('lesson', key, pointsRule_('lesson', key));
+      const awards = [];
+      function put(id, wb, line) {
+        const old = at.get(id + '|' + wb);
+        if (old) { line[7] = old.data[7] || now; sh.getRange(old.row, 1, 1, line.length).setValues([line]); }
+        else sh.appendRow(line);
+      }
+      people.forEach(({ s, done }) => {
+        const id = String(s[0]), name = String(s[1]), wb = 'done:' + key;
+        const old = at.get(id + '|' + wb), st = lessonJson_(old ? old.data[10] : '');
+        if (st.done === true && st.by !== 'teacher' && !st.past) { skipped++; return; }
+        if ((st.done === true) === done) { skipped++; return; }
+        const idx = at.get(id + '|done-index');
+        const pages = lessonJson_(idx ? idx.data[10] : '').pages || {};
+        pages[key] = done ? ts : -ts;
+        const count = Object.keys(pages).filter(k => pages[k] > 0).length;
+        put(id, wb, [id, name, wb, '완료 · ' + title, key, done ? 1 : 0, 1, now, now, teacher.email, JSON.stringify({ done, at: ts, by: 'teacher' })]);
+        put(id, 'done-index', [id, name, 'done-index', '완료한 수업', '', count, Math.max(1, Object.keys(pages).length), now, now, teacher.email, JSON.stringify({ pages })]);
+        saved++;
+        // 취소는 완료 상태만 바꾸고 지급 장부는 유지한다. 다시 완료해도 같은 수업 점수를 두 번 지급하지 않는다.
+        if (done && amount > 0 && !paid.has(id)) { paid.add(id); awards.push([id, now, 'lesson', key, amount, pointsText_('수업 완료 · ' + title), '선생님 체크']); points += amount; }
+      });
+      if (awards.length) { const ps = sheet_('points'); ps.getRange(ps.getLastRow() + 1, 1, awards.length, awards[0].length).setValues(awards); }
+    });
+    return { saved, skipped, points };
+  }
+});
