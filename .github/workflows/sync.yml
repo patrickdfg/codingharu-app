@@ -1,7 +1,7 @@
 name: 교안 동기화
 
 # class(비공개) main 의 최신 교안을 비밀번호로 잠가 이 저장소에 올린다.
-# 2026-12-10: COS 3급 1회 10문제와 문제별 20점 채점을 반영한다.
+# 2026-12-10: 엔트리 자격증 하단 배율 조절과 점수 표시 겹침을 수정한다.
 # 필요한 저장소 비밀값(Settings → Secrets and variables → Actions)
 #   CLASS_READ_TOKEN : class 저장소만, Contents 읽기 전용인 fine-grained 토큰
 #   SITE_PASS        : 학생이 입력할 비밀번호 (10자 이상)
