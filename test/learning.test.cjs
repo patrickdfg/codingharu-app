@@ -2,8 +2,12 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const ctx = vm.createContext({ Date, JSON, Number, String, Array, Object, Error, Math, Set });
 vm.runInContext(fs.readFileSync('server/record.gs','utf8'),ctx);
+if(process.env.LEARNING_UPGRADE_TEST)vm.runInContext(fs.readFileSync('server/learning-upgrade.gs','utf8'),ctx);
 vm.runInContext(`
 var learningRows=[];
+var learningSheetExists=false,learningCreateCount=0;
+var learningTestSheet={appendRow:r=>{if(r[0]!=='학생 번호')learningRows.push(r);},setFrozenRows:()=>{},getRange:(r,c,n,w)=>({setValues:v=>{learningRows[r-2]=v[0];}})};
+SpreadsheetApp={getActive:()=>({getSheetByName:()=>learningSheetExists?learningTestSheet:null,insertSheet:()=>{learningSheetExists=true;learningCreateCount++;return learningTestSheet;}})};
 teacher_=auth=>{if(auth!=='teacher')throw Error('교사 권한');return {email:'teacher@test'};};
 student_=id=>{if(!['1','2'].includes(String(id)))throw Error('없는 학생');return [id,'학생'];};
 checkSid_=(sid,id)=>{if(sid!=='sid-'+id)throw Error('로그인');};
@@ -20,6 +24,7 @@ const save=(x=rec)=>call('learningSave',{studentId:'1',sid:'sid-1',record:x});
 assert.throws(()=>call('learningSave',{studentId:'2',sid:'sid-1',record:rec}),/로그인/);
 assert.throws(()=>call('learningReport',{studentId:'1',auth:'student',month:'2026-11'}),/권한/);
 assert.throws(()=>save({...rec,page:'../<script>'}),/형식/);
+if(process.env.LEARNING_UPGRADE_TEST)assert.equal(run('learningCreateCount'),0,'인증·입력 확인 전에는 시트를 만들지 않음');
 save({...rec,page:'python/%EA%B8%B0%EC%B4%88/'});save();assert.equal(run('learningRows.length'),1,'재전송은 합산하지 않음');
 save({...rec,activeSeconds:60,attempts:1,correct:1});
 assert.equal(run('JSON.parse(learningRows[0][6]).activeSeconds'),180,'늦은 재전송이 기록을 줄이지 않음');
@@ -40,4 +45,5 @@ const catalog=JSON.parse(fs.readFileSync('learning-projects.json','utf8'));
 const recommendations=ctx.CHLearning.recommendations(out.surveys,catalog);
 assert.equal(recommendations.length,2);assert(recommendations.every(x=>['games','art'].includes(x.project.category)));
 assert.equal(ctx.CHLearning.recommendations([],catalog).length,0);
+if(process.env.LEARNING_UPGRADE_TEST)assert.equal(run('learningCreateCount'),1,'학습 관찰 시트는 처음 한 번만 생성');
 console.log('학습 관찰 서버·추천 시험 통과');

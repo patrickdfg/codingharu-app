@@ -27,3 +27,12 @@ document.dispatchEvent(new CustomEvent('codingharu:hint'));
 문항별 최초 시도~완료 시간·오답 원인을 보려면 문항 ID와 시작/종료·채점 결과를 해당 교안에 추가 연결해야 한다. 현재 세션 기반 추정치와 구분한다.
 
 검증: `node test/learning.test.cjs`, `node test/member-delete.test.cjs`, `node test/admin.test.cjs`; 브라우저에서 활성/유휴/비활성 시간, 설문 건너뛰기/저장, 교사 화면 추천·로봇 관찰·학생 전환을 확인한다.
+
+
+## 2026-12-11 운영 서버 복구
+
+운영 배포 버전 41에는 learningReport 등 학습 관찰 요청이 없어 관리자 화면이 ‘알 수 없는 요청입니다’로 실패했다. 기존 운영 Code.gs는 유지하고 server/learning-upgrade.gs의 학습 관찰 기능만 끝에 추가했으며, studentDelete의 삭제 목록에 ['learning', 0]을 포함했다. 기존 웹 앱 배포 주소를 그대로 버전 42로 갱신했다.
+
+관찰 시트는 인증·입력 확인 후 처음 필요한 시점에 생성한다. 별도의 setup 실행이나 기존 시트 초기화는 하지 않았다. 전체 server/record.gs의 다른 미배포 기능까지 운영 서버에 반영한 것은 아니다. 나중에 전체 서버를 반영할 때는 호환 패치를 중복 붙이지 않는다.
+
+검증: 기본 node test/learning.test.cjs와 LEARNING_UPGRADE_TEST=1 실행 모두 통과. 실제 관리자에서 같은 학생·2026년 12월을 조회해 활동 요약, 교실 관찰 입력, 설문·추천 안내가 정상 표시되는 것을 확인했다. 관찰 기록은 현재 0건이며 도입 이전 데이터는 소급 생성하지 않는다. 실제 학생의 시험 기록이나 가짜 교실 메모는 저장하지 않았다.
