@@ -1,0 +1,185 @@
+.trail-icon{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+.camp-player{
+ --ink:#163b38;--deep:#103f3d;--green:#176657;--muted:#4c6661;--paper:#fffefa;--line:#d2dfd7;--sage:#e4f2e9;
+ color:var(--ink);background:radial-gradient(ellipse at 90% 0,#f5eedc,transparent 45%),linear-gradient(#e8f3eb,#f5f6ef 66%);
+ letter-spacing:-.02em
+}
+.camp-player .mast{background:#fffefbf2;border-color:#183e3520}
+.camp-player .mast-inner{min-height:62px}
+.camp-player .brand{font-size:1.13rem;color:var(--deep)}
+.camp-player #ordinary{font-size:.9rem;color:var(--green)}
+.camp-player #main{padding-block:18px 36px}
+.camp-player #main:has(.room-menu){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 12px}
+.camp-player .room-heading .eyebrow{display:none}
+.camp-player .room-heading h1{font-size:1.2rem}
+.camp-player .room-heading .text-button{font-size:.93rem}
+.camp-player .view-container{grid-column:1/-1;min-width:0}
+.camp-player .room-menu{position:relative;margin:0;justify-self:end;border-color:#b6cec2;border-radius:24px;background:#ffffffbd}
+.camp-player .room-menu summary{padding:.56rem 1.05rem;color:var(--deep)}
+.camp-player .room-menu nav{position:absolute;right:0;top:calc(100% + 6px);z-index:11;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:6px;background:var(--paper);border:1px solid var(--line);box-shadow:0 10px 32px #052f2e22;border-radius:20px;width:min(390px,calc(100vw - 32px));max-height:68dvh;overflow-y:auto}
+.camp-player .nav-link{font-size:1rem;padding:.52rem .24rem}
+.camp-player .room-menu:not([open]) nav{display:none}
+.camp-player .camp-view:not([data-page=home]){box-shadow:0 8px 30px #17382e08;border-radius:22px}
+.camp-player .camp-view[data-page=home]{background:none;border:0;padding:0}
+.valley,.quest-landscape{position:relative;overflow:hidden;isolation:isolate;color:#fffef7;background:#103f3d}
+.valley{min-height:270px;border-radius:26px;display:flex;align-items:center;padding:34px 4.3%;box-shadow:0 8px 24px #153e3315}
+.valley-art,.quest-landscape::before{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#0a3739 0%,#0d3e3bcf 26%,#16433d00 67%),url('/wol/camp/valley.svg') 72% 53%/cover;z-index:-1}
+.valley-copy{display:grid;justify-items:start;gap:10px;color:#fff}
+.trail-kicker,.quest-landscape .eyebrow{color:#ffe7a5;font-size:.9rem;font-weight:750;letter-spacing:.105em}
+.valley h2{font-size:clamp(2.3rem,4.5vw,3.5rem);letter-spacing:-.075em;text-shadow:0 3px 12px #12383155;margin:0}
+.valley p{color:#f1f7e9;font-size:1.07rem;font-weight:550}
+.valley button,.briefing button,.trail-total,.world-bar button:not(.restore-world-controls){display:inline-flex;align-items:center;justify-content:center;gap:.5em}
+.valley .sun-button{margin-top:12px;min-height:50px;background:#ffda82;color:#233c32;border:none;border-radius:40px;padding:.72rem 1.4rem;box-shadow:0 4px 0 #ab6c27;font-size:1.08rem;font-weight:800}
+.valley .sun-button:hover{background:#ffe9af;transform:translateY(-1px)}
+.hero-profile{position:absolute;right:18px;top:16px;background:#113e3bda;color:#fff;border:1px solid #ffffff69;border-radius:50px;padding:0 16px;font-size:.93rem}
+.hero-profile:hover{background:var(--deep)}
+.camp-player .trail-journal{background:#fffefb;border:1px solid #d5e2d7;border-radius:21px;padding:12px 26px 19px;margin-top:16px}
+.trail-caption{display:flex;align-items:center;gap:12px}
+.trail-caption h3{font-size:1.25rem}
+.trail-caption>span{color:var(--green);font-weight:650}
+.trail-total{margin-left:auto;padding:.35rem .6rem;background:transparent;border:none;color:#92540d;font-size:1.1rem;gap:.35rem}
+.trail-total .trail-icon:first-child{fill:#ffcf66;stroke:#c88926}
+.trail-total .trail-icon:last-child{width:16px}
+.day-path{position:relative;display:flex;align-items:center;justify-content:space-between;margin-top:7px;isolation:isolate}
+.day-path::before{position:absolute;content:"";left:1%;right:1%;border-top:3px dashed #c2d6ca;z-index:-1}
+.trail-step{border-radius:50%;width:44px;height:44px;padding:0;background:#f2f7f0;border:1px solid #b6cec2;font-weight:700;color:#43625b}
+.trail-step[aria-current],.trail-step:hover:enabled{background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 0 0 3px #fffefa,0 0 0 5px #efc36c}
+.trail-step.complete{background:#ffe8ae;border-color:#ecc06a;color:#885413}
+.camp-player .home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.trail-tile{display:flex;align-items:center;gap:14px;text-align:left;padding:17px 16px;background:var(--paper);border:1px solid #d5e2d7;box-shadow:0 3px 8px #193e3305;border-radius:18px}
+.trail-tile span{display:grid;gap:2px}
+.trail-tile strong{font-size:1.08rem}
+.trail-tile small{color:var(--muted);font-weight:500;font-size:.93rem}
+.trail-tile>.trail-icon:first-child{width:46px;height:46px;border-radius:15px;padding:10px;background:#ddf0e7;color:#126659}
+.trail-tile:nth-child(2n)>.trail-icon:first-child{background:#e4edf9;color:#3e6494}
+.trail-tile:is(:nth-child(3),:nth-child(6))>.trail-icon:first-child{background:#fff1d4;color:#995916}
+.trail-tile>.trail-icon:last-child{margin-left:auto;width:18px;color:#6c8980}
+.trail-tile:hover{background:#fff;box-shadow:0 4px 12px #153e3315}
+.trail-disclaimer{text-align:center;font-size:.92rem;color:#546b61}
+.camp-player .today-dialog{padding:0;margin:auto;grid-column:1/-1;width:min(480px,calc(100% - 28px));background:#fffef9;border:0;box-shadow:0 25px 70px #081f2450;border-radius:26px;max-height:calc(100dvh - 28px);overscroll-behavior:contain}
+.camp-player .today-dialog::backdrop{background:#082c2fc2;backdrop-filter:blur(5px)}
+.quest-landscape{height:clamp(110px,22vh,192px);display:flex;align-items:end;padding:20px 28px}
+.quest-landscape::before{background:linear-gradient(0deg,#093432e3,transparent 48%),url('/wol/camp/valley.svg') 85% 53%/cover}
+.quest-landscape .eyebrow{margin:0;color:#fff3c4;text-shadow:0 1px 3px #123e35}
+.close-quest{position:absolute;top:12px;right:12px;border-radius:50%;background:#113b37cb;border:1px solid #ffffff83;padding:0;min-height:44px;width:44px;color:#fff}
+.close-quest:hover{background:var(--deep)}
+.briefing{padding:21px 28px 17px}
+.briefing h2{font-size:1.82rem;margin:0 0 5px;letter-spacing:-.06em}
+.briefing>p{color:var(--muted);font-size:.96rem}
+.briefing .quest-detail:not(:empty){border:1px solid #cae0d4;background:#eef6ee;border-radius:16px;padding:14px 17px}
+.briefing .quest-detail small{display:flex;align-items:center;gap:5px;color:var(--green);font-size:.9rem;font-weight:750;margin:0 0 4px}
+.briefing .quest-detail strong{font-size:1.24rem}
+.briefing .quest-detail p{color:#405e57;margin-top:4px;line-height:1.55}
+.camp-player .briefing .stack{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.briefing button{border-radius:14px;padding:.48rem .2rem;min-height:46px;font-size:1rem}
+.briefing button.primary,.briefing .direct-trip{grid-column:1/-1;min-height:50px;font-weight:800}
+.briefing button.primary{font-size:1.08rem}
+.briefing .direct-trip{border:1px solid #94bdad;color:var(--green);background:transparent}
+.briefing button:not(.primary,.direct-trip){font-size:.95rem;background:none;color:#48645e;border:1px solid transparent;text-decoration:none}
+.briefing button:hover:not(.primary){background:#e9f3ed}
+.world-bar{gap:4px;align-items:center;justify-content:center;padding:3px 8px;background:#0e3836;border-radius:0}
+.world-bar button:not(.restore-world-controls){min-height:44px;border:0;background:transparent;border-radius:12px;font-size:1rem;gap:7px;padding:4px 14px;white-space:nowrap}
+.world-bar button>.trail-icon{color:#ffe3a0;width:20px;height:20px}
+.world-bar .short-title{display:none}
+.world-frame{border-radius:0}
+.world-shell.wide .world-bar button:not(:first-child,.restore-world-controls){display:none}
+@media(max-width:800px){
+ .camp-player .home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .trail-tile{gap:10px}
+ .trail-tile>.trail-icon:last-child{display:none}
+ .valley{min-height:245px;padding:32px 24px}
+ .valley-art{background-position:67% center}
+ .valley p{max-width:225px;text-shadow:0 2px 4px #103f3d}
+ .camp-player .room-heading h1{font-size:1.05rem}
+ .hero-profile{font-size:.85rem;top:9px;right:10px;padding:0 10px}
+ .world-bar{gap:0;padding-inline:2px}
+ .world-bar button:not(.restore-world-controls){padding-inline:7px;font-size:.96rem}
+}
+@media(max-width:580px){
+ .camp-player #main{padding:10px 12px 26px}
+ .camp-player .mast-inner{min-height:51px;padding-inline:14px;gap:3px}
+ .camp-player .brand{font-size:1rem}
+ .camp-player #ordinary{font-size:.8rem}
+ .camp-player #main:has(.room-menu){gap:9px 3px}
+ .camp-player .room-menu summary{font-size:.9rem;padding:.63rem .7rem}
+ .camp-player .room-heading h1{font-size:1rem}
+ .camp-player .camp-view:not([data-page=home]){padding:16px}
+ .valley{min-height:222px;border-radius:20px;padding:23px 18px}
+ .valley-copy{gap:7px}
+ .valley-art{background-position:69% center;background-image:linear-gradient(90deg,#073338e6,#093d3999 40%,transparent 90%),url('/wol/camp/valley.svg')}
+ .valley h2{font-size:2rem}
+ .valley p{font-size:.92rem;max-width:193px}
+ .trail-kicker{font-size:.79rem;letter-spacing:.05em}
+ .valley .sun-button{margin-top:7px;font-size:.98rem;min-height:44px}
+ .camp-player .trail-journal{padding:8px 12px 13px;margin-top:12px}
+ .trail-caption{gap:7px}
+ .trail-caption h3{font-size:1.04rem}
+ .trail-caption>span,.trail-total{font-size:.86rem}
+ .trail-total{padding:0;gap:3px}
+ .day-path{gap:1px;margin-top:0}
+ .trail-step{min-height:0;width:9.2%;height:auto;aspect-ratio:1;font-size:.86rem}
+ .camp-player .home-grid{gap:8px;margin-top:12px}
+ .trail-tile{padding:11px 9px;border-radius:14px;gap:8px}
+ .trail-tile strong{font-size:.94rem}
+ .trail-tile small{font-size:.78rem}
+ .trail-tile>.trail-icon:first-child{width:34px;height:35px;padding:6px;border-radius:11px}
+ .trail-disclaimer{font-size:.8rem}
+ .briefing{padding:17px 19px 12px}
+ .briefing h2{font-size:1.55rem}
+ .briefing .quest-detail:not(:empty){margin:12px 0;padding:11px 14px}
+ .briefing .quest-detail strong{font-size:1.1rem}
+ .briefing .quest-detail p,.briefing>p{font-size:.93rem}
+ .quest-landscape{padding:15px 20px;height:clamp(100px,19vh,165px)}
+ .world-bar button:not(.restore-world-controls){flex:auto;min-width:0;gap:4px;font-size:.91rem;padding-inline:4px}
+ .world-bar button:has(.short-title) span:not(.short-title){display:none}
+ .world-bar .short-title{display:inline}
+ .world-bar button>.trail-icon{width:17px}
+}
+@media(max-width:370px){
+ .world-bar button>.trail-icon,.trail-tile>.trail-icon:first-child{display:none}
+ .quest-landscape{height:94px}
+ .briefing button{font-size:.9rem}
+ .camp-player .room-heading h1{font-size:.88rem}
+}
+@media(max-height:670px){
+ .quest-landscape{height:72px;padding:8px 18px}
+ .briefing{padding:12px 16px 7px}
+ .briefing .quest-detail:not(:empty){padding:8px 12px;margin:7px 0}
+ .briefing button.primary,.briefing .direct-trip{min-height:44px}
+ .camp-player .briefing .stack{margin-top:5px}
+}
+.fitting-room{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;border:1px solid #badacf;border-radius:20px;overflow:hidden;background:#f2f8ee;gap:20px}
+.fitting-model{display:block;border:0;width:100%;height:360px;background:radial-gradient(ellipse at 45% 40%,#fff9cdcc,#d2f3e6ab 44%,#1f72697a),url('/wol/camp/valley.svg') 72% 50%/cover}
+.fitting-controls{display:grid;gap:10px;padding:20px 20px 20px 0}
+.fitting-controls .eyebrow{color:var(--green)}
+.fitting-controls h3{font-size:1.4rem}
+.outfits{display:flex;gap:6px;flex-wrap:wrap}
+.outfits button,.turn-model{font-size:.96rem;padding:6px 12px;border-radius:12px}
+.outfits button[aria-pressed=true]{background:#105249;color:white}
+.turn-model{border-color:#9abcae;background:transparent;color:var(--green)}
+.fitting-controls small{color:var(--muted);font-size:.88rem}
+@media(max-width:680px){
+ .fitting-room{grid-template-columns:1fr;gap:0}
+ .fitting-model{height:clamp(230px,32vh,290px)}
+ .fitting-controls{padding:12px 14px;gap:7px}
+ .fitting-controls .eyebrow{display:none}
+ .outfits button{padding:6px 10px;font-size:.88rem}
+ .fitting-controls h3{font-size:1.14rem}
+}
+.trail-identity{background:linear-gradient(90deg,#134a44 8%,#0e464293 70%),url('/wol/camp/valley.svg') 72% 50%/cover;color:white;border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;gap:8px}
+.trail-identity .emoji-preview{font-size:2rem}
+.reading-filter{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:14px}
+.reading-filter .field{min-width:0}
+.camp-player .reading-shelf .session-card{min-height:92px;border-radius:16px;background:#eef6ef;color:var(--deep);border-color:#c9dfd4;position:relative;justify-content:start;gap:1rem}
+.camp-player .reading-shelf .session-card::before{display:block;content:'';height:48px;width:36px;border-radius:4px 9px 9px 4px;background:linear-gradient(90deg,#194f47 9%,#337562 10% 14%,#57a289 15% 17%,#337562 18%);box-shadow:0 3px #e6c88a,0 5px #285a4f;flex:none}
+.camp-player .reading-shelf .session-card small{margin-left:auto}
+.camp-player .reading-shelf .session-card:hover{border-color:var(--green)}
+.camp-player [data-page=sermons] article{padding:20px 24px;background:#f6f4ea;max-width:46em;margin:24px auto 0;border-radius:20px}
+.camp-player [data-page=rewards] .fitting-room + p{margin-top:1rem;font-weight:700}
+@media(max-width:680px){
+ .reading-filter{grid-template-columns:1fr 1fr;gap:9px}
+ .reading-filter .field:first-child{grid-column:1/-1}
+ .camp-player .reading-shelf .session-card{display:grid;grid-template-columns:auto 1fr;gap:0 12px}
+ .camp-player .reading-shelf .session-card::before{grid-row:1/3}
+ .camp-player .reading-shelf .session-card small{margin-left:0;font-size:.83rem}
+}

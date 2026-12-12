@@ -1,0 +1,184 @@
+// 캠프 진행, 점수, 닉네임과 탐방 위치를 현재 브라우저에 저장합니다.
+import { browserMissions } from './browser-missions.js';
+import { sessionPlaces } from './world-places.js';
+import { QUEST_CAST } from './quest-cast.js';
+
+const storageKey = 'wol.browser-camp.v1';
+const gifts = { fish: '붕어빵', water: '약수', biscuit: '건빵' };
+const policy = { resume: true, storeText: true, version: 1, dawnLimit: 0, dawnDays: [], prayerPlace: 'prayer', bonusCap: 0 };
+const prayerDuration = 30000;
+
+function freshRecord() {
+  return {
+    id: crypto.randomUUID(), quests: {}, notes: {}, equipped: '', prayer: null,
+    nickname: '🌱🌙', visits: 0, lastVisit: 0, position: null,
+  };
+}
+
+export function createBrowserCamp(storage) {
+  function load() {
+    const value = storage.getItem(storageKey);
+    if (value) return JSON.parse(value);
+    const record = freshRecord();
+    save(record);
+    return record;
+  }
+
+  function save(record) {
+    storage.setItem(storageKey, JSON.stringify(record));
+  }
+
+  function entry(record) {
+    return {
+      user: { id: record.id, role: 'demo' },
+      session: { id: 'demo-' + record.id, mode: 'demo', name: '온라인 월명동 체험', settings: { publicTrial: true } },
+      day: 1, member: true,
+    };
+  }
+
+  function quests(record) {
+    return browserMissions.map(({ steps, ...definition }) => {
+      const saved = record.quests[definition.id];
+      const step = saved?.step ?? 0;
+      const current = steps[step];
+      return {
+        ...definition, step, stepMs: saved?.startedAt, attempts: saved?.attempts ?? 0, retry: true,
+        state: !saved ? 'AVAILABLE' : saved.completedAt ? 'COMPLETED' : 'IN_PROGRESS',
+        current: current && Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'answer')),
+      };
+    });
+  }
+
+  function prayer(record, now) {
+    const p = record.prayer;
+    const elapsedMs = (p?.elapsed ?? 0) + (p?.startedAt ? Math.max(0, now - p.startedAt) : 0);
+    return {
+      placeId: 'prayer', durationMs: prayerDuration, elapsedMs, background: true,
+      state: p?.completedAt ? 'COMPLETED' : p?.startedAt ? 'IN_PROGRESS' : p ? 'PAUSED' : 'AVAILABLE',
+    };
+  }
+
+  function summary(record, now) {
+    const entries = quests(record);
+    const completed = entries.filter(q => q.state === 'COMPLETED');
+    const ledger = completed.map(q => ({ at: record.quests[q.id].completedAt, reason: q.title, base: q.base, bonus: 0 }));
+    if (record.prayer?.completedAt) ledger.push({ at: record.prayer.completedAt, reason: '기도 미션', base: 1, bonus: 0 });
+    const base = ledger.reduce((sum, item) => sum + item.base, 0);
+    return {
+      now, day: 1, policy, quests: entries, base, bonus: 0, total: base,
+      questCount: completed.length, prayerCount: record.prayer?.completedAt ? 1 : 0,
+      prayerDays: record.prayer?.completedAt ? [1] : [], prayer: prayer(record, now),
+      dawnCount: 0, attendance: [], corrections: [], nextReward: 0,
+      ledger: ledger.sort((a, b) => b.at - a.at),
+      inventory: completed.flatMap(q => q.items.map(id => ({
+        id, name: gifts[id], slot: 'hand', equipped: record.equipped === id, public: false,
+      }))),
+      submissions: Object.entries(record.notes).map(([questId, content]) => ({ questId, content })),
+    };
+  }
+
+  function world(record, now) {
+    const room = entry(record).session;
+    const places = sessionPlaces(room);
+    const origin = places[0];
+    return {
+      now, lease: record.id, places,
+      position: record.position ?? { x: origin.x, z: origin.z, rot: 0, seq: 0, anim: 0 },
+      npcs: browserMissions.flatMap(q => (QUEST_CAST[q.id] ?? []).map((actor, index) => ({
+        ...actor, id: q.id + '-' + index, quest: q.id, placeId: q.placeId, fixture: true,
+      }))),
+      peers: [], animals: [], density: [], online: 1, captureCount: 0,
+      equipment: record.equipped ? { hand: record.equipped } : {},
+    };
+  }
+
+  async function request(action, body = {}) {
+    const record = load();
+    const now = Date.now();
+    const session = entry(record);
+    switch (action.split('?')[0]) {
+      case 'demo': return { token: record.id };
+      case 'me': return { user: session.user, sessions: [session.session] };
+      case 'enter': return session;
+      case 'missions': return summary(record, now);
+      case 'profile':
+        return { role: 'demo', sessionName: session.session.name, nickname: record.nickname, visits: record.visits, activeMs: 0 };
+      case 'profile-save':
+        record.nickname = body.nickname;
+        break;
+      case 'profile-visit':
+        if (now - record.lastVisit < 30 * 60 * 1000) return {};
+        record.lastVisit = now;
+        record.visits++;
+        break;
+      case 'content-list': return { rows: [] };
+      case 'world-enter':
+      case 'world-state': return world(record, now);
+      case 'world-park': return {};
+      case 'world-showcase-visit': {
+        const snapshot = world(record, now);
+        const destination = snapshot.places.find(place => place.id === body.placeId);
+        if (!destination) throw Error('탐방할 장소를 확인해 주세요.');
+        record.position = { ...snapshot.position, x: destination.x, z: destination.z, seq: snapshot.position.seq + 1 };
+        save(record);
+        return { position: record.position };
+      }
+      case 'world-move':
+        if (![body.x, body.z, body.rot, body.seq].every(Number.isFinite)) throw Error('이동 위치를 확인해 주세요.');
+        record.position = { x: body.x, z: body.z, rot: body.rot, seq: body.seq, anim: body.anim };
+        save(record);
+        return { position: record.position };
+      case 'quest-start': {
+        if (!browserMissions.some(q => q.id === body.questId)) throw Error('퀘스트를 확인해 주세요.');
+        if (!record.quests[body.questId]) record.quests[body.questId] = { step: 0, startedAt: now, attempts: 0 };
+        break;
+      }
+      case 'quest-step': {
+        const definition = browserMissions.find(q => q.id === body.questId);
+        const progress = record.quests[body.questId];
+        if (!definition || !progress || body.version !== definition.version) throw Error('퀘스트를 다시 열어 주세요.');
+        if (progress.completedAt) return { state: 'COMPLETED' };
+        if (body.step !== progress.step) throw Error('다른 탭에서 진행되었습니다. 최신 미션을 확인해 주세요.');
+        const step = definition.steps[progress.step];
+        if (step.seconds && now - progress.startedAt < step.seconds * 1000) throw Error('활동 시간이 남아 있습니다.');
+        if (step.answer && body.answers?.[0] !== step.answer) {
+          progress.attempts++;
+          save(record);
+          return { correct: false, feedback: '다시 생각해 보고 답을 골라 주세요.' };
+        }
+        if (step.type === 'TEXT_SUBMISSION') {
+          if (!body.written) throw Error('글을 먼저 작성해 주세요.');
+          if (body.consentToStore && typeof body.text === 'string') record.notes[definition.id] = body.text.slice(0, step.maxLength);
+        }
+        progress.step++;
+        progress.startedAt = now;
+        progress.attempts = 0;
+        if (progress.step === definition.steps.length) progress.completedAt = now;
+        save(record);
+        return { state: progress.completedAt ? 'COMPLETED' : 'IN_PROGRESS' };
+      }
+      case 'prayer-start':
+        if (!record.prayer?.completedAt && !record.prayer?.startedAt) {
+          record.prayer = { elapsed: record.prayer?.elapsed ?? 0, startedAt: now };
+        }
+        break;
+      case 'prayer-pulse': return prayer(record, now);
+      case 'prayer-pause':
+        if (record.prayer?.startedAt && !record.prayer.completedAt) record.prayer = { elapsed: prayer(record, now).elapsedMs };
+        break;
+      case 'prayer-finish':
+        if (prayer(record, now).elapsedMs < prayerDuration) throw Error('기도 시간이 남아 있습니다.');
+        if (!record.prayer.completedAt) record.prayer = { elapsed: prayerDuration, completedAt: now };
+        break;
+      case 'mission-equip':
+        if (!summary(record, now).inventory.some(item => item.id === body.itemId)) throw Error('획득한 장착품이 아닙니다.');
+        record.equipped = body.equipped ? body.itemId : '';
+        break;
+      default: throw Error('브라우저 체험에서는 이 기능을 지원하지 않습니다.');
+    }
+    save(record);
+    return {};
+  }
+
+  return request;
+}
