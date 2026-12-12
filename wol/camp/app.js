@@ -1,5 +1,5 @@
 // 브라우저에 저장하는 캠프 체험을 시작하고 화면 사이를 이동합니다.
-import { createBrowserCamp } from './browser-store.js?v=personal1';
+import { createBrowserCamp } from './browser-store.js?v=personal2';
 import { decorateQuestDialog, renderCampHome } from './trailhead.js?v=personal1';
 import { button, el } from './profile-dom.js';
 

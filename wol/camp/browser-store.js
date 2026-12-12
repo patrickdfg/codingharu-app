@@ -169,7 +169,7 @@ export function createBrowserCamp(storage) {
         const step = definition?.steps[progress?.step];
         if (!progress || body.version !== definition.version || body.step !== progress.step ||
             !step?.src || !Number.isFinite(body.positionMs)) throw Error('감상 자료를 다시 열어 주세요.');
-        const position = Math.max(0, Math.min(body.positionMs, step.seconds * 1000));
+        const position = Math.max(0, body.positionMs);
         const credit = progress.mediaMs ?? 0;
         if (body.op === 'start') {
           progress.mediaAnchor = now;
