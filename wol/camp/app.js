@@ -1,6 +1,6 @@
 // 브라우저에 저장하는 캠프 체험을 시작하고 화면 사이를 이동합니다.
-import { createBrowserCamp } from './browser-store.js';
-import { decorateQuestDialog, renderCampHome } from './trailhead.js';
+import { createBrowserCamp } from './browser-store.js?v=personal1';
+import { decorateQuestDialog, renderCampHome } from './trailhead.js?v=personal1';
 import { button, el } from './profile-dom.js';
 
 const main = document.querySelector('#main');
@@ -288,10 +288,10 @@ async function open(key) {
       root.append(el('h2', '캠프 이용 안내'), el('p', '월명동 탐방에서 미션 장소를 찾아가세요. 캠프 메뉴에서 오늘의 R퀘스트와 기도·새벽 미션을 열 수 있습니다.'), el('p', '미션 체크표에서 날짜별 활동을 확인하고, 내 프로필에서 공개 닉네임과 장착품 공개 여부를 설정하세요.'));
       return;
     }
-    if (key === 'world') render = (await import('./world.js')).renderWorld;
-    else if (key === 'sermons') render = (await import('./sermons.js')).renderSermons;
+    if (key === 'world') render = (await import('./world.js?v=personal1')).renderWorld;
+    else if (key === 'sermons') render = (await import('./sermons.js?v=personal1')).renderSermons;
     else if (key === 'profile' || key === 'public') render = (await import('./profile.js')).renderProfile;
-    else render = (await import('./missions.js')).renderMissions;
+    else render = (await import('./missions.js?v=personal1')).renderMissions;
     if (!fresh()) return;
     const done = await render(ctx, key);
     if (typeof done === 'function') {

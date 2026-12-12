@@ -30,7 +30,7 @@ const activities=[
   ['quests','R퀘스트','10곳의 이야기'],
   ['prayer','기도 미션','기도동산에서 30초'],
   ['dawn','새벽 미션','출석 확인'],
-  ['sermons','말씀 열람','현재 제공 자료 없음'],
+  ['sermons','말씀 열람','개인 묵상 자료'],
   ['score','미션 체크표','참여 기록과 점수'],
   ['rewards','캐릭터와 보상','의상과 선물'],
 ];
@@ -148,7 +148,7 @@ export function decorateQuestDialog({modal,title,details,buttons,hint,state,open
     if(demo){
       const direct=button('장소로 바로 이동',async()=>{
         direct.disabled=true;
-        try{const {guideWorld}=await import('./world.js');if(modal.open)await guideWorld({state,open},q.placeId,q.id,true);}
+        try{const {guideWorld}=await import('./world.js?v=personal1');if(modal.open)await guideWorld({state,open},q.placeId,q.id,true);}
         catch{hint.textContent='퀘스트를 열고 장소를 다시 선택하세요.';direct.disabled=false;}
       },'direct-trip');
       direct.prepend(icon('pin'));

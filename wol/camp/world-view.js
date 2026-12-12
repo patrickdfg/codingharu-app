@@ -32,7 +32,7 @@ const ui = `<main>
       <div class="score">${icon('star')}<span class="sr">누적 점수 </span><strong id="score">—</strong></div>
       <div class="quests">R퀘스트 <b id="completed">—</b></div>
       <progress id="quest-progress" aria-label="R퀘스트 완료" hidden></progress>
-      <div id="population"><span>${icon('people')}<span class="sr">회차 </span>접속 <b id="online"></b></span>
+      <div id="population"><span>${icon('people')}개인 탐방 <b id="online"></b></span>
         <span>${icon('paw')}<span class="sr">내 </span>포획 <b id="caught"></b></span></div>
     </div>
     <details id="controls"><summary>${icon('settings')}조작 설정</summary>
@@ -52,7 +52,7 @@ const ui = `<main>
   </div>
   <div id="stage">
     <canvas id="land" tabindex="0" aria-label="월명동 3D 가상공간" aria-describedby="instructions"></canvas>
-    <aside aria-label="회차 인구밀도 지도">
+    <aside aria-label="개인 탐방 지도">
       <div class="map-buttons">
         <button id="map-toggle" aria-controls="mini legend" aria-expanded="true">${icon('map')}<span>지도 접기</span></button>
         <button id="map-reset" hidden>경로 맞춤</button>
@@ -62,7 +62,7 @@ const ui = `<main>
       <canvas id="mini" role="img" aria-label="월명동 전체 지도 · 내 위치와 퀘스트 장소" aria-describedby="distance legend"></canvas>
       <small id="legend">
         <span>${icon('arrow')}내 위치</span>
-        <span><i></i>혼잡<span class="sr">도는 노랑에서 빨강으로 갈수록 높아요</span></span>
+        <span><i></i>동물 위치</span>
         <button id="big-map" aria-label="큰 지도 보기" aria-haspopup="dialog" title="큰 지도 보기">${icon('expand')}</button>
       </small>
     </aside>

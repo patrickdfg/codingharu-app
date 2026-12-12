@@ -1,7 +1,7 @@
 import { el,button,statusLine } from './profile-dom.js';
 import { worldPlace } from './world-places.js';
-import { guideWorld } from './world.js';
-import { questPage,states,attachMedia,mediaPlayer,icon,meter } from './missions-quests.js';
+import { guideWorld } from './world.js?v=personal1';
+import { questPage,states,attachMedia,mediaPlayer,icon,meter } from './missions-quests.js?v=personal1';
 
 const statuses={approved:'출석 인정',pending:'교사 확인 대기',rejected:'반려',revoked:'인정 취소'};
 function check(label) {

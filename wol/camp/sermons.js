@@ -42,10 +42,10 @@ export async function renderSermons({ root, api }) {
         closeFile = files.close;
         const title = el('h2', item.title);
         title.tabIndex = -1;
-        root.replaceChildren(back, title, el('p', item.date + ' · ' + item.category + (item.sample ? ' · 테스트 자료' : '')), field('본문 글자 크기', size), text, files.root);
+        root.replaceChildren(back, title, el('p', [item.date, item.category].filter(Boolean).join(' · ') + (item.sample ? ' · 테스트 자료' : '')), field('본문 글자 크기', size), text, files.root);
         title.focus();
       }, status, 'session-card');
-      b.append(el('small', r.date + ' · ' + r.category + (r.sample ? ' · 테스트 자료' : '')));
+      b.append(el('small', [r.date, r.category].filter(Boolean).join(' · ') + (r.sample ? ' · 테스트 자료' : '')));
       results.append(b);
     }
   }

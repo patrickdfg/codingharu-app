@@ -2,7 +2,7 @@
 // 분리된 프레임을 닫으면 일반 플레이어의 window 입력 처리기·지형 충돌 캐시도 함께 해제된다.
 // guideWorld(ctx,placeId), queueWorldEffect(ctx,placeId,effect)는 탭 메모리에서 계정·회차별로만 이어진다.
 import { isShowcase } from './world-places.js';
-import { icon } from './trailhead.js';
+import { icon } from './trailhead.js?v=personal1';
 const pending = new Map();
 function scope(ctx) { return JSON.stringify([ctx.state.session.id, ctx.state.user.id]); }
 function update(ctx, data) { pending.set(scope(ctx), {...pending.get(scope(ctx)), ...data}); }
@@ -54,7 +54,7 @@ export function renderWorld(ctx) {
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'">
   <link rel="stylesheet" href="/wol/camp/world.css">
   <script type="importmap">{"imports":{"three":"/wol/vendor/three/build/three.module.js","three/addons/":"/wol/vendor/three/examples/jsm/"}}</script>
-  <script type="module" src="/wol/camp/world-view.js"></script></head>
+  <script type="module" src="/wol/camp/world-view.js?v=personal1"></script></head>
   <body><p role="status">월명동 지도를 준비하고 있습니다.</p></body></html>`;
   const restore = document.createElement('button');
   restore.type = 'button';

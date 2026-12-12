@@ -1,5 +1,5 @@
 import { el,field } from './profile-dom.js';
-import { guideWorld,queueWorldEffect } from './world.js';
+import { guideWorld,queueWorldEffect } from './world.js?v=personal1';
 import { isShowcase, worldPlace } from './world-places.js';
 import { privateMediaSource, rememberPlayback } from './media-upload.js';
 import { QUEST_CAST, SAMPLE_FINALE } from './quest-cast.js';
@@ -107,7 +107,7 @@ export function mediaPlayer(ui,panel,q,payload,action='quest-media') {
     progress.textContent='인정된 재생 시간 '+Math.floor(credit/1000)+'초 / '+s.seconds+'초';
     hint.textContent=ready?'재생 시간을 채웠습니다. 아래 버튼으로 진행하세요.':
       node.ended?'인정 시간이 남았습니다. 다시 재생해 주세요.':
-      playing?'서버에서 확인한 재생 시간만 반영합니다.':'재생 버튼을 눌러 남은 시간을 채워 주세요.';
+      playing?'현재 브라우저에서 확인한 재생 시간을 저장합니다.':'재생 버튼을 눌러 남은 시간을 채워 주세요.';
     if(submit && !submit.hasAttribute('aria-busy')) submit.disabled=!ready;
   };
   update();
@@ -134,10 +134,18 @@ export function mediaPlayer(ui,panel,q,payload,action='quest-media') {
     if (playing) {playing=false;report('pause');}
     update();
   };
+  node.addEventListener('seeked',()=>{if (playing) report('start');});
   node.addEventListener('pause',pause);node.addEventListener('ended',pause);node.addEventListener('waiting',pause);
   node.addEventListener('error',()=>ui.note('재생할 수 없습니다. 연결을 확인하고 다시 열어 주세요.'));
   attachMedia(ui,node,s.src,s.attachment).catch(e=>ui.note(e.message));
-  ui.dispose(()=>{playing=false;node.pause();node.removeAttribute('src');node.load();});
+  const keepPosition=()=>{
+    if (playing) void ui.ctx.api(action,{...payload,op:'pause',positionMs:Math.floor(node.currentTime*1000)}).catch(()=>{});
+  };
+  window.addEventListener('pagehide',keepPosition);
+  ui.dispose(()=>{
+    keepPosition();window.removeEventListener('pagehide',keepPosition);
+    playing=false;node.pause();node.removeAttribute('src');node.load();
+  });
   return {
     bind(button){submit=button;update();},
     async flush(){if(playing) await report('pulse');await queue;},

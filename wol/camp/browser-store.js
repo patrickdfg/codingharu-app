@@ -1,12 +1,18 @@
 // 캠프 진행, 점수, 닉네임과 탐방 위치를 현재 브라우저에 저장합니다.
-import { browserMissions } from './browser-missions.js';
+import { browserMissions } from './browser-missions.js?v=personal1';
 import { sessionPlaces } from './world-places.js';
 import { QUEST_CAST } from './quest-cast.js';
+import { animalPosition } from '../js/scene/camp-orbit.js';
+import { browserReadings } from './browser-readings.js';
 
 const storageKey = 'wol.browser-camp.v1';
 const gifts = { fish: '붕어빵', water: '약수', biscuit: '건빵' };
 const policy = { resume: true, storeText: true, version: 1, dawnLimit: 0, dawnDays: [], prayerPlace: 'prayer', bonusCap: 0 };
 const prayerDuration = 30000;
+const animalSites = [
+  ['master', 'crow'], ['spiritfalls', 'snake'], ['symbol', 'crow'],
+  ['saint', 'boar'], ['field', 'boar'], ['deck', 'crow'], ['godhall', 'snake'],
+];
 
 function freshRecord() {
   return {
@@ -44,6 +50,7 @@ export function createBrowserCamp(storage) {
       return {
         ...definition, step, stepMs: saved?.startedAt, attempts: saved?.attempts ?? 0, retry: true,
         state: !saved ? 'AVAILABLE' : saved.completedAt ? 'COMPLETED' : 'IN_PROGRESS',
+        mediaMs: saved?.mediaMs ?? 0,
         current: current && Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'answer')),
       };
     });
@@ -81,14 +88,23 @@ export function createBrowserCamp(storage) {
     const room = entry(record).session;
     const places = sessionPlaces(room);
     const origin = places[0];
+    const captures = record.captures ?? [];
+    const animals = animalSites.flatMap(([placeId, type], slot) => {
+      const place = places.find(spot => spot.id === placeId);
+      const id = placeId + '-' + type;
+      return !place || captures.includes(id) ? [] : [{
+        id, type, cx: place.x, cz: place.z, born: 0, slot,
+        range: 2.2, speed: 0.7, radius: 5,
+      }];
+    });
     return {
       now, lease: record.id, places,
       position: record.position ?? { x: origin.x, z: origin.z, rot: 0, seq: 0, anim: 0 },
       npcs: browserMissions.flatMap(q => (QUEST_CAST[q.id] ?? []).map((actor, index) => ({
         ...actor, id: q.id + '-' + index, quest: q.id, placeId: q.placeId, fixture: true,
       }))),
-      peers: [], animals: [], density: [], online: 1, captureCount: 0,
-      equipment: record.equipped ? { hand: record.equipped } : {},
+      peers: [], animals, density: [], online: 1, captureCount: captures.length,
+      nickname: record.nickname, equipment: record.equipped ? [record.equipped] : [],
     };
   }
 
@@ -111,7 +127,13 @@ export function createBrowserCamp(storage) {
         record.lastVisit = now;
         record.visits++;
         break;
-      case 'content-list': return { rows: [] };
+      case 'content-list':
+        return { rows: browserReadings.map(({ body: _body, ...row }) => row) };
+      case 'content-read': {
+        const item = browserReadings.find(reading => reading.id === body.id);
+        if (!item) throw Error('말씀 자료를 찾을 수 없습니다.');
+        return { item };
+      }
       case 'world-enter':
       case 'world-state': return world(record, now);
       case 'world-park': return {};
@@ -128,6 +150,41 @@ export function createBrowserCamp(storage) {
         record.position = { x: body.x, z: body.z, rot: body.rot, seq: body.seq, anim: body.anim };
         save(record);
         return { position: record.position };
+      case 'world-capture': {
+        if (body.lease !== record.id) throw Error('탐방 화면을 다시 열어 주세요.');
+        const snapshot = world(record, now);
+        const animal = snapshot.animals.find(item => item.id === body.animalId);
+        if (!animal) throw Error('이미 기록한 동물입니다.');
+        const spot = animalPosition(animal, now);
+        if (Math.hypot(spot.x - snapshot.position.x, spot.z - snapshot.position.z) > animal.radius) {
+          throw Error('동물에게 가까이 가서 다시 시도해 주세요.');
+        }
+        record.captures = [...(record.captures ?? []), animal.id];
+        save(record);
+        return { captureCount: record.captures.length, effect: 'capture', chime: true };
+      }
+      case 'quest-media': {
+        const definition = browserMissions.find(q => q.id === body.questId);
+        const progress = record.quests[body.questId];
+        const step = definition?.steps[progress?.step];
+        if (!progress || body.version !== definition.version || body.step !== progress.step ||
+            !step?.src || !Number.isFinite(body.positionMs)) throw Error('감상 자료를 다시 열어 주세요.');
+        const position = Math.max(0, Math.min(body.positionMs, step.seconds * 1000));
+        const credit = progress.mediaMs ?? 0;
+        if (body.op === 'start') {
+          progress.mediaAnchor = now;
+          progress.mediaPosition = position;
+        } else if (progress.mediaAnchor != null) {
+          const elapsed = Math.max(0, now - progress.mediaAnchor);
+          const advanced = Math.max(0, position - progress.mediaPosition);
+          progress.mediaMs = Math.min(step.seconds * 1000,
+            credit + (advanced <= elapsed + 350 ? advanced : 0));
+          progress.mediaAnchor = body.op === 'pause' ? null : now;
+          progress.mediaPosition = position;
+        }
+        save(record);
+        return { mediaMs: progress.mediaMs ?? 0 };
+      }
       case 'quest-start': {
         if (!browserMissions.some(q => q.id === body.questId)) throw Error('퀘스트를 확인해 주세요.');
         if (!record.quests[body.questId]) record.quests[body.questId] = { step: 0, startedAt: now, attempts: 0 };
@@ -140,7 +197,8 @@ export function createBrowserCamp(storage) {
         if (progress.completedAt) return { state: 'COMPLETED' };
         if (body.step !== progress.step) throw Error('다른 탭에서 진행되었습니다. 최신 미션을 확인해 주세요.');
         const step = definition.steps[progress.step];
-        if (step.seconds && now - progress.startedAt < step.seconds * 1000) throw Error('활동 시간이 남아 있습니다.');
+        if (step.src && (progress.mediaMs ?? 0) < step.seconds * 1000) throw Error('남은 감상 시간을 채워 주세요.');
+        if (!step.src && step.seconds && now - progress.startedAt < step.seconds * 1000) throw Error('활동 시간이 남아 있습니다.');
         if (step.answer && body.answers?.[0] !== step.answer) {
           progress.attempts++;
           save(record);
@@ -153,6 +211,9 @@ export function createBrowserCamp(storage) {
         progress.step++;
         progress.startedAt = now;
         progress.attempts = 0;
+        progress.mediaMs = 0;
+        progress.mediaAnchor = null;
+        progress.mediaPosition = 0;
         if (progress.step === definition.steps.length) progress.completedAt = now;
         save(record);
         return { state: progress.completedAt ? 'COMPLETED' : 'IN_PROGRESS' };
