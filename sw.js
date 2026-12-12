@@ -38,6 +38,10 @@ self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== BASE.origin || url.pathname.indexOf(BASE.pathname) !== 0) return;
   var rel = decodeURIComponent(url.pathname.slice(BASE.pathname.length));
+  if (Date.now() >= Date.parse('2026-12-14T00:00:00+09:00') && req.mode === 'navigate' && (rel === 'v' || rel.startsWith('v/'))) {
+    e.respondWith(Response.redirect('https://codingai.kr/gb', 302));
+    return;
+  }
   if (rel.indexOf('v/') === 0 || rel === 'v') { e.respondWith(lesson(req, rel.slice(2))); return; }
   var shell = rel === '' || SHELL.indexOf(rel) >= 0;
   if (shell) e.respondWith(shellFetch(req));

@@ -58,6 +58,10 @@ function doPost(e) {
   let out;
   try {
     const req = JSON.parse(e.postData.contents || '{}');
+    if (Date.now() >= Date.parse('2026-12-14T00:00:00+09:00')) {
+      const archiveActions = 'pair teacher admin studentLogin loginUnlock load pointsBalance pointsLesson monthStats galleryPublicList galleryPublicFile galleryList galleryFile portfolio portfolioFile reportList parentReport learningStatus learningReport lessonStatus teacherLessonStatus homePaths petGet petBadgeList'.split(' ');
+      if (!archiveActions.includes(req.action)) throw new Error('이 사이트는 기록 조회용입니다. 수업과 포인트는 https://codingai.kr/gb 에서 이용해 주세요.');
+    }
     const fn = ACTIONS_[req.action];
     if (!fn) throw new Error('알 수 없는 요청입니다.');
     out = Object.assign({ ok: true }, fn(req));

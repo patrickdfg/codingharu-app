@@ -86,6 +86,10 @@
 <script type="module" src="home-scene.js?v=20261020-1"></script>
 </head>
 <body>
+<aside id="classroom-moved" hidden style="position:relative;z-index:20;padding:14px 20px;background:#e9f3ff;color:#153550;text-align:center">
+  기존 학습 기록은 이곳에서 조회하세요. <a href="https://codingai.kr/gb" style="color:#174e96;font-weight:700">새 교실에서 수업하고 포인트 사용하기 →</a>
+</aside>
+<script>if(Date.now() >= Date.parse('2026-12-14T00:00:00+09:00'))document.getElementById('classroom-moved').hidden=false;</script>
 <a class="home-skip" href="#landing">본문으로 바로 가기</a>
 <header class="home-header">
   <a class="home-brand" href="#/" aria-label="코드마루 첫 화면"><span class="brand-symbol" aria-hidden="true">m<span>✦</span></span><span>코드마루<small>CODING & AI LAB</small></span></a>
