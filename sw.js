@@ -6,7 +6,7 @@
 importScripts('core.js');
 
 var BASE = new URL('./', self.location.href);
-var SHELL_CACHE = 'codingharu-shell-23';
+var SHELL_CACHE = 'codingharu-shell-24';
 var SHELL = ['./', 'index.html', 'core.js', 'inject.js', 'record.js', 'report.js', 'login.html', 'record-config.json', 'manifest.webmanifest',
   'learning.js', 'pets.html', 'pets.js', 'pets.css', 'pet-kit.js', 'pet-companion.js', 'pet-badges-admin.js', 'pets/catalog.json',
   'home-friends.css', 'home-friends.js', 'characters/cast.json', 'characters/episodes.json', 'characters/poses.json', 'characters/world.webp', 'characters/friends.webp', 'characters/maru.webp', 'characters/poses/maru.webp', 'characters/nuri.webp', 'characters/poses/nuri.webp', 'characters/tori.webp', 'characters/poses/tori.webp', 'characters/lumi.webp', 'characters/poses/lumi.webp', 'characters/coco.webp', 'characters/poses/coco.webp', 'characters/mongi.webp', 'characters/poses/mongi.webp',
@@ -38,7 +38,7 @@ self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== BASE.origin || url.pathname.indexOf(BASE.pathname) !== 0) return;
   var rel = decodeURIComponent(url.pathname.slice(BASE.pathname.length));
-  if (Date.now() >= Date.parse('2026-12-14T00:00:00+09:00') && req.mode === 'navigate' && (rel === 'v' || rel.startsWith('v/'))) {
+  if (req.mode === 'navigate' && (rel === 'v' || rel.startsWith('v/'))) {
     e.respondWith(Response.redirect(['codemaru.kr', 'www.codemaru.kr'].includes(self.location.hostname) ? 'https://codingai.kr/gb' : 'https://codemaru.kr/gb', 302));
     return;
   }
