@@ -6,7 +6,7 @@
 importScripts('core.js');
 
 var BASE = new URL('./', self.location.href);
-var SHELL_CACHE = 'codingharu-shell-24';
+var SHELL_CACHE = 'codingharu-shell-25';
 var SHELL = ['./', 'index.html', 'core.js', 'inject.js', 'record.js', 'report.js', 'login.html', 'record-config.json', 'manifest.webmanifest',
   'learning.js', 'pets.html', 'pets.js', 'pets.css', 'pet-kit.js', 'pet-companion.js', 'pet-badges-admin.js', 'pets/catalog.json',
   'home-friends.css', 'home-friends.js', 'characters/cast.json', 'characters/episodes.json', 'characters/poses.json', 'characters/world.webp', 'characters/friends.webp', 'characters/maru.webp', 'characters/poses/maru.webp', 'characters/nuri.webp', 'characters/poses/nuri.webp', 'characters/tori.webp', 'characters/poses/tori.webp', 'characters/lumi.webp', 'characters/poses/lumi.webp', 'characters/coco.webp', 'characters/poses/coco.webp', 'characters/mongi.webp', 'characters/poses/mongi.webp',
@@ -38,10 +38,6 @@ self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== BASE.origin || url.pathname.indexOf(BASE.pathname) !== 0) return;
   var rel = decodeURIComponent(url.pathname.slice(BASE.pathname.length));
-  if (req.mode === 'navigate' && (rel === 'v' || rel.startsWith('v/'))) {
-    e.respondWith(Response.redirect(['codemaru.kr', 'www.codemaru.kr'].includes(self.location.hostname) ? 'https://codingai.kr/gb' : 'https://codemaru.kr/gb', 302));
-    return;
-  }
   if (rel.indexOf('v/') === 0 || rel === 'v') { e.respondWith(lesson(req, rel.slice(2))); return; }
   var shell = rel === '' || SHELL.indexOf(rel) >= 0;
   if (shell) e.respondWith(shellFetch(req));
@@ -61,6 +57,11 @@ async function shellFetch(req) {
 }
 
 function redirect(to) { return Response.redirect(new URL(to, BASE).href, 302); }
+function lessonLogin(req, expired) {
+  var url = new URL(req.url), relative = url.pathname.slice(BASE.pathname.length);
+  if (relative === 'v') relative = 'v/';
+  return redirect('./?next=' + encodeURIComponent(relative + url.search) + (expired ? '&expired=1' : ''));
+}
 function page(status, title, body) {
   return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow"><title>' + title + '</title>' +
@@ -110,7 +111,7 @@ async function lesson(req, path) {
   try { key = await CHCore.loadKey(); } catch (err) { key = null; }
   // 교안 비밀번호가 없는 기기(집): 학생 로그인으로 받은 집 연습 열쇠로, 선생님이 체크한 수업만 연다
   if (!key) { try { homeKey = await CHCore.loadHomeKey(); } catch (err) { homeKey = null; } }
-  if (!key && !homeKey) return nav ? redirect('./') : new Response('', { status: 401 });
+  if (!key && !homeKey) return nav ? lessonLogin(req, false) : new Response('', { status: 401 });
   if (homeKey) return homeLesson(req, path, nav, homeKey);
 
   var buf, teacherFile = false;
@@ -141,7 +142,7 @@ async function lesson(req, path) {
     // 비밀번호가 바뀌었다 → 이 기기의 열쇠를 버리고 처음으로
     await CHCore.forgetKey().catch(function () {});
     metaCache = null;
-    return nav ? redirect('./?expired=1') : new Response('', { status: 401 });
+    return nav ? lessonLogin(req, true) : new Response('', { status: 401 });
   }
 
   return respond(path, plain);

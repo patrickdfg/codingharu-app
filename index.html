@@ -6,14 +6,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- 첫 화면(홍보)만 검색에 공개한다. 교안(/v/)은 서비스워커가 noindex 헤더·메타를 붙이고 암호화돼 있다 -->
 <meta name="robots" content="index,follow">
-<link rel="canonical" href="https://codemaru.kr/">
+<link rel="canonical" href="https://codingai.kr/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:site_name" content="코드마루">
 <meta property="og:title" content="코드마루 · 코딩·AI 탐구학원">
 <meta property="og:description" content="AI가 답하는 시대, 생각하고 만드는 아이로. 블록·로봇·파이썬으로 기초를 쌓고 아이의 관심을 AI·탐구 프로젝트로 연결하는 코드마루입니다.">
-<meta property="og:url" content="https://codemaru.kr/">
-<meta property="og:image" content="https://codemaru.kr/og-image.jpg">
+<meta property="og:url" content="https://codingai.kr/">
+<meta property="og:image" content="https://codingai.kr/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -87,9 +87,8 @@
 </head>
 <body>
 <aside id="classroom-moved" style="position:relative;z-index:20;padding:14px 20px;background:#e9f3ff;color:#153550;text-align:center">
-  기존 학습 기록은 이곳에서 조회하세요. <a id="new-classroom-link" href="https://codemaru.kr/gb" style="color:#174e96;font-weight:700">새 교실에서 수업하고 포인트 사용하기 →</a>
+  이곳에서 이전 교안과 학습 기록을 확인하세요.
 </aside>
-<script>if (location.hostname === 'codemaru.kr' || location.hostname === 'www.codemaru.kr') document.getElementById('new-classroom-link').href = 'https://codingai.kr/gb';</script>
 <a class="home-skip" href="#landing">본문으로 바로 가기</a>
 <header class="home-header">
   <a class="home-brand" href="#/" aria-label="코드마루 첫 화면"><span class="brand-symbol" aria-hidden="true">m<span>✦</span></span><span>코드마루<small>CODING & AI LAB</small></span></a>
@@ -268,7 +267,12 @@
     if (/다른 앱의 로그인/.test(m)) return m + ' (Apps Script 의 CLIENT_ID 와 record-config.json 의 clientId 가 같은 값이어야 해요.)';
     return m;
   }
-  function goLessons() { location.replace(next && (/^v\//.test(next) || next === 'pets.html') ? next : 'v/index.html'); }
+  function lessonNext() {
+    if (!next || !/^v\/(?!\/)/.test(next)) return null;
+    var lessonRoot = new URL('v/', BASE), target = new URL(next, BASE);
+    return target.origin === lessonRoot.origin && target.pathname.indexOf(lessonRoot.pathname) === 0 ? target.href : null;
+  }
+  function goLessons() { location.replace(lessonNext() || (next === 'pets.html' ? next : 'v/index.html')); }
   function show(which, silent) {
     ['form', 'auth', 'admin'].forEach(function (id) { $(id).hidden = id !== which; });
     $('main').className = which === 'admin' ? 'wide' : '';
@@ -291,10 +295,27 @@
   var deferred = null;
   addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; $('install').hidden = false; });
   $('install').onclick = function () { if (deferred) { deferred.prompt(); deferred = null; $('install').hidden = true; } };
-  var swReady = null;
+  var swRegistration = null, swReady = null;
   if ('serviceWorker' in navigator) {
-    swReady = navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
-      .then(function () { return navigator.serviceWorker.ready; });
+    swRegistration = navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
+    swReady = swRegistration.then(function () { return navigator.serviceWorker.ready; });
+  }
+  // 이전 교안으로 들어가기 전에 이동 규칙이 바뀐 워커의 활성화를 기다린다.
+  async function archiveWorkerReady() {
+    var registration = await swRegistration;
+    await registration.update();
+    var worker = registration.installing || registration.waiting;
+    if (!worker) { await swReady; return; }
+    await new Promise(function (resolve, reject) {
+      function changed() {
+        if (worker.state !== 'activated' && worker.state !== 'redundant') return;
+        worker.removeEventListener('statechange', changed);
+        if (worker.state === 'activated') resolve();
+        else reject(new Error('교안 연결을 갱신하지 못했어요.'));
+      }
+      worker.addEventListener('statechange', changed);
+      changed();
+    });
   }
 
   // ---- 수업 비밀번호(교안 열쇠) ----
@@ -502,12 +523,19 @@
 
   // 관리자 화면은 전용 페이지(admin.html)로 옮겼다(2026-11-14). 수업 쪽에서 로그인하러 왔으면(next=v/…) 그 수업으로 돌아간다.
   // 아래 옛 팝업 관리 화면(renderStatus 등)은 더 쓰지 않지만, 정답 열쇠 등록(autoTeacherKey)은 admin.js 에도 같은 것이 있다.
-  function showAdmin() {
+  async function showAdmin() {
     updateAccountNavigation();
-    say('관리자 페이지를 여는 중…', true);
-    Promise.resolve(autoTeacherKey()).catch(function () {}).then(function () {   // 정답 열쇠 등록을 마친 뒤 옮긴다
-      if (next && /^v\//.test(next)) location.replace(next); else location.href = 'admin.html';
-    });
+    var target = lessonNext();
+    if (target && !keyOk) { askSitePass(); return; }
+    say(target ? '이전 교안을 여는 중…' : '관리자 페이지를 여는 중…', true);
+    try {
+      if (target) await archiveWorkerReady();
+      await autoTeacherKey().catch(function () {});
+      if (target) location.replace(target); else location.href = 'admin.html';
+    } catch (err) {
+      openDialog();
+      say('이전 교안 연결을 완료하지 못했어요. 인터넷을 확인하고 다시 열어 주세요.');
+    }
   }
   function showAdminOld() {
     updateAccountNavigation();
