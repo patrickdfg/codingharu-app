@@ -39,7 +39,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET' || url.origin !== BASE.origin || url.pathname.indexOf(BASE.pathname) !== 0) return;
   var rel = decodeURIComponent(url.pathname.slice(BASE.pathname.length));
   if (Date.now() >= Date.parse('2026-12-14T00:00:00+09:00') && req.mode === 'navigate' && (rel === 'v' || rel.startsWith('v/'))) {
-    e.respondWith(Response.redirect('https://codingai.kr/gb', 302));
+    e.respondWith(Response.redirect(['codemaru.kr', 'www.codemaru.kr'].includes(self.location.hostname) ? 'https://codingai.kr/gb' : 'https://codemaru.kr/gb', 302));
     return;
   }
   if (rel.indexOf('v/') === 0 || rel === 'v') { e.respondWith(lesson(req, rel.slice(2))); return; }
