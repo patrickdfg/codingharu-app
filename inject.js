@@ -42,7 +42,10 @@
     var step = 0;
     try { step = parseInt(localStorage.getItem('codingharu-zoom'), 10) || 0; } catch (e) {}
     var pages = document.querySelectorAll('.page');          // A4 고정 쪽이면 쪽만, 아니면 본문 전체를 키운다
-    var targets = pages.length ? pages : [document.body];
+    // 엔트리 편집기는 화면 전체 zoom 시 블록 드래그 좌표가 어긋난다.
+    // 문제 설명만 확대/축소하고 엔트리 작업 영역은 항상 실제 좌표로 유지한다.
+    var entryQuestion = document.querySelector('body.entry-exam-pilot #workspace') && document.getElementById('question');
+    var targets = entryQuestion ? [entryQuestion] : (pages.length ? pages : [document.body]);
     if (pages.length) {                                      // 인쇄용 A4 쪽 → 화면 폭에 맞춰 이어지는 긴 페이지
       var flow = document.createElement('style');
       flow.setAttribute('data-ch-app', '');
@@ -79,7 +82,7 @@
     function applyZoom() {
       var z = 1 + step * 0.1;
       for (var i = 0; i < targets.length; i++) targets[i].style.zoom = z;
-      label.textContent = Math.round(z * 100) + '%';
+      label.textContent = (entryQuestion ? '문제 ' : '') + Math.round(z * 100) + '%';
       btns[0].disabled = step <= -3; btns[1].disabled = step >= 10;
       try { localStorage.setItem('codingharu-zoom', String(step)); } catch (e) {}
     }
