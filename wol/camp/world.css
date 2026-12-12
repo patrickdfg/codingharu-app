@@ -119,7 +119,7 @@ main>section {
 .route,.arrival,#sign-list {display:flex;align-items:center;gap:9px}
 .route label {padding-left:4px;color:var(--jade);font-weight:650;white-space:nowrap}
 .route select {font-size:1.05rem}
-#guide,#catch,#read-sign {color:var(--ink);background:var(--gold);font-weight:750}
+#guide,#catch,#sign-buttons button {color:var(--ink);background:var(--gold);font-weight:750}
 #guide.active {color:var(--ivory);border-color:var(--gold);background:#ffffff14}
 #guide:disabled {color:#d1e2dd;background:#ffffff0a;font-weight:600}
 main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);border-color:var(--gold)}
@@ -131,7 +131,8 @@ main>section:has(#distance.arrived) #mission:enabled {background:var(--gold);bor
 #talk {color:var(--ivory);background:var(--pine)}
 #walk-progress {margin-top:8px}
 #sign-list {margin-top:10px;border-top:1px solid #fff4;padding-top:10px;flex-wrap:wrap}
-#sign-list label {width:100%;color:var(--jade);font-weight:600}
+#sign-heading {width:100%;color:var(--jade);font-weight:600}
+#sign-buttons {display:flex;flex-wrap:wrap;gap:8px}
 @media (hover:hover) {
   button:enabled:hover,summary:hover {filter:brightness(1.09);box-shadow:inset 0 0 0 2px #fff9}
   aside button:enabled:hover {background:#ffffff26}

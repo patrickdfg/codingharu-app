@@ -52,9 +52,9 @@ export function renderWorld(ctx) {
   frame.srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'">
-  <link rel="stylesheet" href="/wol/camp/world.css">
+  <link rel="stylesheet" href="/wol/camp/world.css?v=signs1">
   <script type="importmap">{"imports":{"three":"/wol/vendor/three/build/three.module.js","three/addons/":"/wol/vendor/three/examples/jsm/"}}</script>
-  <script type="module" src="/wol/camp/world-view.js?v=personal1"></script></head>
+  <script type="module" src="/wol/camp/world-view.js?v=signs1"></script></head>
   <body><p role="status">월명동 지도를 준비하고 있습니다.</p></body></html>`;
   const restore = document.createElement('button');
   restore.type = 'button';

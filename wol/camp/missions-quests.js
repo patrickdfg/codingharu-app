@@ -1,5 +1,5 @@
 import { el,field } from './profile-dom.js';
-import { guideWorld,queueWorldEffect } from './world.js?v=personal1';
+import { guideWorld,queueWorldEffect } from './world.js?v=signs1';
 import { isShowcase, worldPlace } from './world-places.js';
 import { privateMediaSource, rememberPlayback } from './media-upload.js';
 import { QUEST_CAST, SAMPLE_FINALE } from './quest-cast.js';
@@ -258,10 +258,17 @@ function galleryPage(ui,panel,q) {
     row.append(icon(w.completed?'check':'book'));
     const state=w.completed?'감상 완료':w.startedMs!=null?'감상 중':'미감상';
     row.append(el('span',w.title+' · '+state+' · '+w.seconds+'초'+(w.reviewed?' · 후기 제출 ('+w.awarded+'점)':'')));
-    if(w.text!=null && w!==selected) row.append(ui.button('다시 읽기 · '+w.title,()=>{
-      ctx.state.readingWork={scope,questId:q.id,workId:w.id,version:q.version};return ui.reload();
+    if (w !== selected) row.append(ui.button((w.completed ? '다시 읽기 · ' : '읽기 · ') + w.title, async () => {
+      await ctx.api('quest-work-open',{questId:q.id,version:q.version,workId:w.id});
+      ctx.state.readingWork={scope,questId:q.id,workId:w.id,version:q.version};
+      await ui.reload();
     }));
     list.append(row);
+  }
+  if (count === q.works.length && q.state === 'IN_PROGRESS' && q.current) {
+    const reflection = el('section',null,'stack journey-reader');
+    drawStep(ui,reflection,q);
+    panel.append(reflection);
   }
   if(!selected || selected.text==null) return;
   ctx.state.readingWork={scope,questId:q.id,workId:selected.id,version:q.version};

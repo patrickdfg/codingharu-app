@@ -148,7 +148,7 @@ export function decorateQuestDialog({modal,title,details,buttons,hint,state,open
     if(demo){
       const direct=button('장소로 바로 이동',async()=>{
         direct.disabled=true;
-        try{const {guideWorld}=await import('./world.js?v=personal1');if(modal.open)await guideWorld({state,open},q.placeId,q.id,true);}
+        try{const {guideWorld}=await import('./world.js?v=signs1');if(modal.open)await guideWorld({state,open},q.placeId,q.id,true);}
         catch{hint.textContent='퀘스트를 열고 장소를 다시 선택하세요.';direct.disabled=false;}
       },'direct-trip');
       direct.prepend(icon('pin'));

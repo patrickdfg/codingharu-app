@@ -1,7 +1,7 @@
 import { el,button,statusLine } from './profile-dom.js';
 import { worldPlace } from './world-places.js';
-import { guideWorld } from './world.js?v=personal1';
-import { questPage,states,attachMedia,mediaPlayer,icon,meter } from './missions-quests.js?v=personal1';
+import { guideWorld } from './world.js?v=signs1';
+import { questPage,states,attachMedia,mediaPlayer,icon,meter } from './missions-quests.js?v=signs1';
 
 const statuses={approved:'출석 인정',pending:'교사 확인 대기',rejected:'반려',revoked:'인정 취소'};
 function check(label) {
@@ -225,7 +225,7 @@ function scorePage(ui) {
   if(s.submissions?.length) {
     const privateNotes=el('details'); privateNotes.append(el('summary','내가 보관한 글'));
     for(const entry of s.submissions) {
-      privateNotes.append(el('h4',s.quests.find(q=>q.id===entry.questId)?.title),el('p',entry.content));
+      privateNotes.append(el('h4',entry.title ?? s.quests.find(q=>q.id===entry.questId)?.title),el('p',entry.content));
     }
     root.append(privateNotes);
   }

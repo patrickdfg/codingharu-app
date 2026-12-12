@@ -1,5 +1,5 @@
 // 캠프 진행, 점수, 닉네임과 탐방 위치를 현재 브라우저에 저장합니다.
-import { browserMissions } from './browser-missions.js?v=personal1';
+import { browserMissions, masterWorks } from './browser-missions.js?v=signs1';
 import { sessionPlaces } from './world-places.js';
 import { QUEST_CAST } from './quest-cast.js';
 import { animalPosition } from '../js/scene/camp-orbit.js';
@@ -7,7 +7,7 @@ import { browserReadings } from './browser-readings.js';
 
 const storageKey = 'wol.browser-camp.v1';
 const gifts = { fish: '붕어빵', water: '약수', biscuit: '건빵' };
-const policy = { resume: true, storeText: true, version: 1, dawnLimit: 0, dawnDays: [], prayerPlace: 'prayer', bonusCap: 0 };
+const policy = { resume: true, storeText: true, version: 1, dawnLimit: 0, dawnDays: [], prayerPlace: 'prayer', bonusCap: 1 };
 const prayerDuration = 30000;
 const animalSites = [
   ['master', 'crow'], ['spiritfalls', 'snake'], ['symbol', 'crow'],
@@ -42,13 +42,35 @@ export function createBrowserCamp(storage) {
     };
   }
 
+  function savedWork(progress, work, index) {
+    return progress?.works?.[work.id] ?? {
+      completed: Boolean(progress?.completedAt || (progress?.step ?? 0) > index),
+    };
+  }
+
+  function gallery(progress) {
+    return masterWorks.map((work, index) => {
+      const saved = savedWork(progress, work, index);
+      return {
+        ...work, completed: !!saved.completed,
+        startedMs: saved.startedMs, elapsedMs: saved.completed ? work.seconds * 1000 : saved.elapsedMs ?? 0,
+        reviewed: !!saved.reviewedAt, awarded: saved.awarded ?? 0,
+      };
+    });
+  }
+
+  function collectReading(log, now, active) {
+    if (log.anchor != null) log.elapsedMs += Math.min(4500, Math.max(0, now - log.anchor));
+    log.anchor = active ? now : null;
+  }
+
   function quests(record) {
     return browserMissions.map(({ steps, ...definition }) => {
       const saved = record.quests[definition.id];
       const step = saved?.step ?? 0;
       const current = steps[step];
       return {
-        ...definition, step, stepMs: saved?.startedAt, attempts: saved?.attempts ?? 0, retry: true,
+        ...definition, ...(definition.id === 'q1' ? { works: gallery(saved), workBonusCap: 1 } : {}), step, stepMs: saved?.startedAt, attempts: saved?.attempts ?? 0, retry: true,
         state: !saved ? 'AVAILABLE' : saved.completedAt ? 'COMPLETED' : 'IN_PROGRESS',
         mediaMs: saved?.mediaMs ?? 0,
         current: current && Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'answer')),
@@ -70,9 +92,14 @@ export function createBrowserCamp(storage) {
     const completed = entries.filter(q => q.state === 'COMPLETED');
     const ledger = completed.map(q => ({ at: record.quests[q.id].completedAt, reason: q.title, base: q.base, bonus: 0 }));
     if (record.prayer?.completedAt) ledger.push({ at: record.prayer.completedAt, reason: '기도 미션', base: 1, bonus: 0 });
+    for (const [index, work] of masterWorks.entries()) {
+      const saved = savedWork(record.quests.q1, work, index);
+      if (saved.awarded) ledger.push({ at: saved.reviewedAt, reason: work.title + ' 후기', base: 0, bonus: saved.awarded });
+    }
     const base = ledger.reduce((sum, item) => sum + item.base, 0);
+    const bonus = ledger.reduce((sum, item) => sum + item.bonus, 0);
     return {
-      now, day: 1, policy, quests: entries, base, bonus: 0, total: base,
+      now, day: 1, policy, quests: entries, base, bonus, total: base + bonus,
       questCount: completed.length, prayerCount: record.prayer?.completedAt ? 1 : 0,
       prayerDays: record.prayer?.completedAt ? [1] : [], prayer: prayer(record, now),
       dawnCount: 0, attendance: [], corrections: [], nextReward: 0,
@@ -80,7 +107,13 @@ export function createBrowserCamp(storage) {
       inventory: completed.flatMap(q => q.items.map(id => ({
         id, name: gifts[id], slot: 'hand', equipped: record.equipped === id, public: false,
       }))),
-      submissions: Object.entries(record.notes).map(([questId, content]) => ({ questId, content })),
+      submissions: [
+        ...Object.entries(record.notes).map(([questId, content]) => ({ questId, content })),
+        ...masterWorks.flatMap((work, index) => {
+          const content = savedWork(record.quests.q1, work, index).reviewText;
+          return content ? [{ questId: 'q1', title: work.title + ' 후기', content }] : [];
+        }),
+      ],
     };
   }
 
@@ -185,6 +218,45 @@ export function createBrowserCamp(storage) {
         save(record);
         return { mediaMs: progress.mediaMs ?? 0 };
       }
+      case 'quest-work-open':
+      case 'quest-work-pulse':
+      case 'quest-work-pause':
+      case 'quest-work-finish':
+      case 'quest-reply': {
+        const operation = action.split('?')[0];
+        const workId = operation === 'quest-reply' ? body.key?.replace(/^work\//, '') : body.workId;
+        const index = masterWorks.findIndex(work => work.id === workId);
+        if (body.questId !== 'q1' || body.version !== 1 || index < 0) throw Error('작품 팻말을 다시 선택해 주세요.');
+        const work = masterWorks[index];
+        const progress = record.quests.q1 ??= { step: 0, startedAt: now, attempts: 0 };
+        progress.works ??= Object.fromEntries(masterWorks.map((entry, i) =>
+          [entry.id, { elapsedMs: 0, ...savedWork(progress, entry, i) }]));
+        const log = progress.works[work.id];
+
+        if (operation === 'quest-reply') {
+          if (!log.completed || !body.written) throw Error('감상한 작품의 후기를 먼저 작성해 주세요.');
+          if (!log.reviewedAt) {
+            log.reviewedAt = now;
+            log.awarded = Object.values(progress.works).some(item => item.awarded) ? 0 : 1;
+            if (body.consentToStore && typeof body.text === 'string') log.reviewText = body.text.slice(0, 1000);
+          }
+        } else if (!log.completed) {
+          const minimum = work.seconds * 1000;
+          if (operation === 'quest-work-open') {
+            log.startedMs ??= now;
+          } else if (log.startedMs != null) {
+            collectReading(log, now, operation === 'quest-work-pulse');
+            if (operation === 'quest-work-finish') {
+              if (log.elapsedMs < minimum) throw Error('남은 감상 시간을 채워 주세요.');
+              log.completed = true;
+              progress.step = Object.values(progress.works).filter(item => item.completed).length;
+              progress.startedAt = now;
+            }
+          }
+        }
+        save(record);
+        return { elapsedMs: log.completed ? work.seconds * 1000 : log.elapsedMs, state: progress.completedAt ? 'COMPLETED' : 'IN_PROGRESS' };
+      }
       case 'quest-start': {
         if (!browserMissions.some(q => q.id === body.questId)) throw Error('퀘스트를 확인해 주세요.');
         if (!record.quests[body.questId]) record.quests[body.questId] = { step: 0, startedAt: now, attempts: 0 };
@@ -196,6 +268,9 @@ export function createBrowserCamp(storage) {
         if (!definition || !progress || body.version !== definition.version) throw Error('퀘스트를 다시 열어 주세요.');
         if (progress.completedAt) return { state: 'COMPLETED' };
         if (body.step !== progress.step) throw Error('다른 탭에서 진행되었습니다. 최신 미션을 확인해 주세요.');
+        if (definition.id === 'q1' && progress.works && gallery(progress).some(work => !work.completed)) {
+          throw Error('작품 팻말 두 편을 먼저 감상해 주세요.');
+        }
         const step = definition.steps[progress.step];
         if (step.src && (progress.mediaMs ?? 0) < step.seconds * 1000) throw Error('남은 감상 시간을 채워 주세요.');
         if (!step.src && step.seconds && now - progress.startedAt < step.seconds * 1000) throw Error('활동 시간이 남아 있습니다.');

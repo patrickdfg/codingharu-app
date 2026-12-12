@@ -88,9 +88,9 @@ const ui = `<main>
       <button id="talk" hidden>${icon('talk')}안내 듣기</button>
       <button id="catch" hidden>${icon('paw')}<span>포획</span></button>
     </div>
-    <div id="sign-list" hidden>
-      <label for="sign-select">가까운 작품 팻말</label><select id="sign-select"></select>
-      <button id="read-sign">선택한 작품 읽기</button>
+    <div id="sign-list" role="group" aria-labelledby="sign-heading" hidden>
+      <strong id="sign-heading">가까운 작품 팻말</strong>
+      <div id="sign-buttons"></div>
     </div>
     <progress id="walk-progress" aria-label="안내 경로 진행률" hidden></progress>
   </section>
@@ -276,7 +276,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
       if (!$('sign-list').hidden) {closeSigns();return;}
       closeSpeech();$('sign-list').hidden=false;
       $('mission').setAttribute('aria-expanded','true');
-      signSelect.focus({preventScroll:true});return;
+      $('sign-buttons').firstElementChild?.focus({preventScroll:true});return;
     }
     return visit(goal.id===prayerPlaceId && !questAtGoal()?'prayer':'quests');
   };
@@ -354,9 +354,8 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     } catch(err){leaving=false;player.enabled=true;status(err.message);}
     finally {busy=false;}
   }
-  const signSelect=$('sign-select');
+  const signButtons = $('sign-buttons');
   let nearbySigns=[],signKeys='';
-  $('read-sign').onclick=()=>openWork(nearbySigns[signSelect.selectedIndex]);
   function closeSigns() {
     $('sign-list').hidden=true;
     $('mission').setAttribute('aria-expanded','false');
@@ -366,7 +365,13 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     const keys=JSON.stringify(nearbySigns.map(s=>[s.questId,s.version,s.workId]));
     if (keys!==signKeys) {
       signKeys=keys;
-      signSelect.replaceChildren(...nearbySigns.map((s,i)=>new Option(s.title,String(i))));
+      signButtons.replaceChildren(...nearbySigns.map(sign => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = sign.title;
+        button.onclick = () => openWork(sign);
+        return button;
+      }));
       if (!nearbySigns.length) closeSigns();
     }
   }
@@ -432,7 +437,7 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
       $('mission').removeAttribute('aria-expanded');
       $('sign-list').hidden=!nearbySigns.length;
     }
-    $('read-sign').disabled=!ready || busy || leaving;
+    for (const button of signButtons.children) button.disabled = !ready || busy || leaving;
     const nearNpcs=initial.npcs.filter(n=>{
       const p=initial.places.find(p=>p.id===n.placeId);return p && gap(player,p)<=p.radius;
     });
@@ -446,6 +451,10 @@ window.mountWorld = function mountWorld({initial,api,open,wide,day,focusPlaceId,
     if (candidate) setText($('catch').querySelector('span'),({snake:'뱀',boar:'멧돼지'}[candidate.type]??'까마귀')+' 포획');
     if (ready && near && arrivedAt!==goal) {
       arrivedAt=goal;
+      if (fallback && signs) {
+        $('sign-list').hidden = false;
+        $('mission').setAttribute('aria-expanded','true');
+      }
       if (!initialEntry || !fallback) announceArrival(initialEntry);
       fitMapPanel();
     } else if (!near && arrivedAt) {

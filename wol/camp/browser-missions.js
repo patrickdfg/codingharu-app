@@ -59,3 +59,14 @@ export const browserMissions = missions.map(([placeId, placeName, title, descrip
   sequence: steps.map(step => step.title),
   bonusOptions: [],
 }));
+
+// 야심작에 나란히 놓인 팻말은 기존 두 감상 단계와 연결합니다.
+export const masterWorks = browserMissions[0].steps.slice(0, 2).map((step, index) => ({
+  id: index === 0 ? 'morning-road' : 'waterside',
+  title: step.title,
+  text: step.text,
+  seconds: step.seconds,
+  dx: index === 0 ? -1.65 : 1.65,
+  dz: 1.25,
+  bonusPoints: 1,
+}));
