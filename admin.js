@@ -886,7 +886,7 @@
     c2.appendChild(el('p', '학생 태블릿은 선생님이 한 번 로그인해 등록해야 학생 로그인이 돼요. 기기를 바꾸거나 빌려준 뒤에는 등록을 풀어요.', 'ad-note'));
     var c3 = el('div', null, 'ad-card'); c3.appendChild(el('h2', '바로 가기'));
     var links = el('div', null, 'ad-bar');
-    [['교안 열기', 'v/index.html'], ['배움 로드맵', 'roadmap.html'], ['학생 레벨 테스트', 'level-test.html'], ['수업 기록 시트 안내', 'SETUP.md']].forEach(function (x) { var a = el('a', x[0], 'ad-btn ghost'); a.href = x[1]; links.appendChild(a); });
+    [['운영 교안 · codemaru.kr', 'https://codemaru.kr/gb'], ['배움 로드맵', 'roadmap.html'], ['학생 레벨 테스트', 'level-test.html'], ['수업 기록 시트 안내', 'SETUP.md']].forEach(function (x) { var a = el('a', x[0], 'ad-btn ghost'); a.href = x[1]; links.appendChild(a); });
     c3.appendChild(links);
     view.append(c1, c2, c3);
   }
