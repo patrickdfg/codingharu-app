@@ -19,8 +19,11 @@
   // ---- 같은 계정의 다른 저장소 사이트(codemaru.kr/zoom 등): GitHub 에 그 이름의 공개 저장소가 있고 Pages 가 켜져 있으면 그 사이트를 화면 가득 보여 준다 ----
   // 공개 API(api.github.com/repos/…)의 has_pages 로 확인하고 결과는 이 탭에 기억한다. 확인에 실패하면 아래(포트폴리오·없는 페이지)로 넘어간다.
   var OWNER = 'patrickdfg';
+  // 저장소 이름과 다른 탭 제목을 쓸 사이트(예: codingai.kr/degital → AI디지털배움터)
+  var SITE_TITLES = { degital: 'AI디지털배움터' };
+  function siteTitle(name) { return SITE_TITLES[String(name).toLowerCase()] || (name + ' · 코드마루'); }
   function showSite(name) {
-    document.title = name + ' · 코드마루';
+    document.title = siteTitle(name);
     document.documentElement.style.height = document.body.style.height = '100%'; document.body.style.margin = '0';
     document.body.textContent = '';
     var f = document.createElement('iframe'); f.src = 'https://' + OWNER + '.github.io/' + name + '/' + location.search + location.hash;
@@ -38,6 +41,7 @@
       .catch(function () { return false; });
   }
   if (/^[a-z0-9][a-z0-9._-]{0,38}$/i.test(path) && path.toLowerCase() !== 'codingharu-app') {
+    if (SITE_TITLES[path.toLowerCase()]) document.title = SITE_TITLES[path.toLowerCase()];
     main.appendChild(el('p', '여는 중…', 'pf-note'));
     siteCheck(path).then(function (ok) { if (ok) showSite(path); else { main.textContent = ''; rest(); } });
   } else rest();
